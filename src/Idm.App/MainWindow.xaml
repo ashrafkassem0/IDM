@@ -16,7 +16,7 @@
         Foreground="{DynamicResource Theme.Text}">
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8">
-            <Button Content="{loc:Text Key=Main.Add}" Command="{Binding Commands.Add}" Margin="0,0,8,0" Padding="12,4" />
+            <Button Content="{loc:Text Key=Main.Add}" Click="OnAddUrl" Margin="0,0,8,0" Padding="12,4" />
             <Button Content="{loc:Text Key=Main.Start}" Command="{Binding Commands.Start}" Margin="0,0,8,0" Padding="12,4" />
             <Button Content="{loc:Text Key=Main.Stop}" Command="{Binding Commands.Stop}" Margin="0,0,8,0" Padding="12,4" />
             <Button Content="{loc:Text Key=Main.Delete}" Command="{Binding Commands.Delete}" Padding="12,4" />

@@ -45,5 +45,13 @@
   <data name="Startup.Failed" xml:space="preserve"><value>The program could not start.</value></data>
   <data name="ResumeNotSupported" xml:space="preserve"><value>The server does not support resuming this download.</value></data>
   <data name="ProtocolNotSupported" xml:space="preserve"><value>This protocol connector is not available.</value></data>
+  <data name="AddUrl.Title" xml:space="preserve"><value>Add URL</value></data>
+  <data name="AddUrl.Address" xml:space="preserve"><value>Address</value></data>
+  <data name="AddUrl.Add" xml:space="preserve"><value>Add URL</value></data>
+  <data name="Address.NotAbsolute" xml:space="preserve"><value>The address is not absolute.</value></data>
+  <data name="Address.EmptyHost" xml:space="preserve"><value>The address host is empty.</value></data>
+  <data name="Address.Invalid" xml:space="preserve"><value>The address is not a valid absolute URL.</value></data>
+  <data name="Address.SchemeNotAllowed" xml:space="preserve"><value>The address scheme is not an accepted download scheme.</value></data>
+  <data name="Address.Rejected" xml:space="preserve"><value>The address was rejected.</value></data>
   <data name="Fallback.EnglishOnly" xml:space="preserve"><value>Fixed English message</value><comment>Arabic omits this key so the UI can fall back to English.</comment></data>
 </root>

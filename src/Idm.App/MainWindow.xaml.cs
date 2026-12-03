@@ -40,6 +40,35 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnAddUrl(object sender, RoutedEventArgs e)
+    {
+        var viewModel = _viewModel;
+        if (viewModel is null)
+        {
+            return;
+        }
+
+        var addUrl = viewModel.CreateAddUrl();
+        var dialog = new AddUrlWindow(addUrl)
+        {
+            Owner = this,
+        };
+        dialog.ShowDialog();
+        if (!addUrl.Accepted)
+        {
+            return;
+        }
+
+        if (!addUrl.ShowFileInfo)
+        {
+            viewModel.CompleteSilentAdd(addUrl.AcceptedAddress);
+            return;
+        }
+
+        viewModel.AddAddress = addUrl.AcceptedAddress;
+        ShowFileInfo();
+    }
+
     private void ShowFileInfo()
     {
         var viewModel = _viewModel;

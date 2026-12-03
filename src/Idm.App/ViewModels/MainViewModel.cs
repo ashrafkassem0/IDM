@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Idm.App.Resources;
 using Idm.Application.Downloads;
+using Idm.Application.Intake;
 using Idm.Domain.Categories;
 using Idm.Domain.Downloads;
 using Idm.Domain.Queues;
@@ -21,6 +22,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly Dispatcher _dispatcher;
     private readonly IDownloadRepository _repository;
     private readonly IDownloadCoordinator _coordinator;
+    private readonly bool _silentMode;
     private readonly IReadOnlyList<Category> _categories;
     private readonly IReadOnlyList<DownloadQueue> _queues;
     private readonly Dictionary<Guid, DownloadJob> _jobsById = [];
@@ -49,9 +51,10 @@ public sealed class MainViewModel : ObservableObject
         _dispatcher = Dispatcher.CurrentDispatcher;
         _repository = repository;
         _coordinator = coordinator ?? new DownloadCoordinator(repository);
+        _silentMode = silentMode;
         _categories = CopyCategories(categories);
         _queues = NormalizeQueues(queues);
-        Commands = new DownloadCommands(_coordinator, silentMode);
+        Commands = new DownloadCommands(_coordinator, _silentMode);
         Commands.JobChanged += OnJobChanged;
         Commands.JobRemoved += OnJobRemoved;
         Commands.RecordSaveTarget = RecordSuggestedCategoryFolder;
@@ -144,6 +147,26 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>True when at least one queue was loaded.</summary>
     public bool HasQueues => _queues.Count > 0;
+
+    /// <summary>
+    /// Builds the Add URL dialog. Confirming it checks the address.
+    /// A rejected address is reported with resource keys and does not insert a row.
+    /// </summary>
+    public AddUrlViewModel CreateAddUrl()
+    {
+        return new AddUrlViewModel(new AddDownloadHandler(_repository), _silentMode);
+    }
+
+    /// <summary>
+    /// Saves <paramref name="acceptedAddress"/> into the suggested category folder.
+    /// Used when silent mode hides the file-info dialog. This method does not open a window.
+    /// </summary>
+    public void CompleteSilentAdd(string acceptedAddress)
+    {
+        ArgumentNullException.ThrowIfNull(acceptedAddress);
+        AddAddress = acceptedAddress;
+        RecordSuggestedCategoryFolder();
+    }
 
     /// <summary>
     /// Builds the file-info dialog for <paramref name="address"/>.

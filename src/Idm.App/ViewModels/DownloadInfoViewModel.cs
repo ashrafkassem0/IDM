@@ -2,8 +2,10 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Idm.Application.Downloads;
+using Idm.Application.Intake;
 using Idm.Domain.Categories;
 using Idm.Domain.Downloads;
+using Idm.Domain.Intake;
 using Idm.Domain.Queues;
 
 namespace Idm.App.ViewModels;
@@ -14,7 +16,8 @@ namespace Idm.App.ViewModels;
 /// Changing the category replaces the suggested folder with that category's folder.
 /// When <see cref="StartWhileDialogIsOpen"/> is set, opening the dialog starts the job.
 /// Cancel stops that transfer and deletes the temporary job. The finished file stays on disk.
-/// This type does not open a connection.
+/// The job row is created by <see cref="AddDownloadHandler"/>. A rejected address does not insert a row.
+/// This type does not open a connection and does not write SQLite itself.
 /// </summary>
 public sealed class DownloadInfoViewModel : ObservableObject
 {
@@ -22,6 +25,7 @@ public sealed class DownloadInfoViewModel : ObservableObject
     private readonly IReadOnlyList<DownloadQueue> _queues;
     private readonly IDownloadRepository _repository;
     private readonly IDownloadCoordinator _coordinator;
+    private readonly AddDownloadHandler _handler;
     private readonly bool _fileNameWasSupplied;
     private string _address;
     private string _fileName;
@@ -61,6 +65,7 @@ public sealed class DownloadInfoViewModel : ObservableObject
         _queues = CopyQueues(queues);
         _repository = repository;
         _coordinator = coordinator;
+        _handler = new AddDownloadHandler(repository);
         _address = address;
         _description = description ?? "";
         _fileNameWasSupplied = !string.IsNullOrWhiteSpace(suggestedFileName);
@@ -279,7 +284,12 @@ public sealed class DownloadInfoViewModel : ObservableObject
         }
 
         EnsureJob();
-        var job = _job ?? throw new InvalidOperationException("The download was not created.");
+        if (_job is null)
+        {
+            return;
+        }
+
+        var job = _job;
         ApplySelection(job);
         if (job.State is DownloadState.Created or DownloadState.Queued)
         {
@@ -306,7 +316,12 @@ public sealed class DownloadInfoViewModel : ObservableObject
         }
 
         EnsureJob();
-        var job = _job ?? throw new InvalidOperationException("The download was not created.");
+        if (_job is null)
+        {
+            return;
+        }
+
+        var job = _job;
         _coordinator.StopJob(job);
         if (QueuePickerEnabled && _selectedQueue is not null)
         {
@@ -386,15 +401,15 @@ public sealed class DownloadInfoViewModel : ObservableObject
         var folder = FolderOrCategory(category);
         var fileName = ResolveFileName();
         var finalPath = Path.Combine(folder, fileName);
-        var job = new DownloadJob(
-            Guid.NewGuid(),
-            _address.Trim(),
-            tempPath: finalPath + ".part",
-            finalPath: finalPath,
-            protocol: ProtocolOf(_address),
-            categoryId: category.Id);
-        _repository.Add(job, []);
-        _job = job;
+        var created = _handler.Create(
+            new DownloadIntent(_address, IntentSource.Manual),
+            new DownloadTarget(finalPath, category.Id));
+        if (!created.Succeeded || created.Job is null)
+        {
+            return;
+        }
+
+        _job = created.Job;
     }
 
     private void ApplySelection(DownloadJob job)
@@ -488,27 +503,6 @@ public sealed class DownloadInfoViewModel : ObservableObject
         }
 
         job.State = DownloadState.Queued;
-    }
-
-    private static DownloadProtocol ProtocolOf(string address)
-    {
-        var text = address.Trim();
-        if (text.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-        {
-            return DownloadProtocol.Https;
-        }
-
-        if (text.StartsWith("ftp://", StringComparison.OrdinalIgnoreCase))
-        {
-            return DownloadProtocol.Ftp;
-        }
-
-        if (text.StartsWith("mms://", StringComparison.OrdinalIgnoreCase))
-        {
-            return DownloadProtocol.Mms;
-        }
-
-        return DownloadProtocol.Http;
     }
 
     private static string FileNameFromAddress(string address)
