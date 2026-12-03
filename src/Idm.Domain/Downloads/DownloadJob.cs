@@ -1,0 +1,90 @@
+namespace Idm.Domain.Downloads;
+
+/// <summary>
+/// Transfer scheme stored on a job. This value does not open a connection.
+/// </summary>
+public enum DownloadProtocol
+{
+    Http,
+    Https,
+    Ftp,
+    Mms,
+}
+
+/// <summary>
+/// One download kept as data: identity, address, paths, progress, and resume markers.
+/// This type does not open a socket, an HTTP client, or a file.
+/// </summary>
+public sealed class DownloadJob
+{
+    /// <summary>
+    /// Stores a job. <see cref="State"/> defaults to <see cref="DownloadState.Created"/>.
+    /// </summary>
+    public DownloadJob(
+        Guid id,
+        string url,
+        string tempPath,
+        string finalPath,
+        DownloadProtocol protocol,
+        DownloadState state = DownloadState.Created,
+        long totalBytes = 0,
+        long receivedBytes = 0,
+        Guid? queueId = null,
+        int attempts = 0,
+        string? etag = null,
+        DateTimeOffset? lastModified = null)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        ArgumentNullException.ThrowIfNull(tempPath);
+        ArgumentNullException.ThrowIfNull(finalPath);
+
+        Id = id;
+        Url = url;
+        TempPath = tempPath;
+        FinalPath = finalPath;
+        Protocol = protocol;
+        State = state;
+        TotalBytes = totalBytes;
+        ReceivedBytes = receivedBytes;
+        QueueId = queueId;
+        Attempts = attempts;
+        ETag = etag;
+        LastModified = lastModified;
+    }
+
+    /// <summary>Identity of this job.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>Lifecycle state. A new job starts at <see cref="DownloadState.Created"/>.</summary>
+    public DownloadState State { get; set; }
+
+    /// <summary>Download address, stored as text.</summary>
+    public string Url { get; set; }
+
+    /// <summary>Path of the partial file.</summary>
+    public string TempPath { get; set; }
+
+    /// <summary>Path of the finished file.</summary>
+    public string FinalPath { get; set; }
+
+    /// <summary>Size reported for the whole file.</summary>
+    public long TotalBytes { get; set; }
+
+    /// <summary>Bytes received so far.</summary>
+    public long ReceivedBytes { get; set; }
+
+    /// <summary>Queue that owns this job, when it is still queued.</summary>
+    public Guid? QueueId { get; set; }
+
+    /// <summary>Attempts in the current cycle.</summary>
+    public int Attempts { get; set; }
+
+    /// <summary>Scheme of <see cref="Url"/>.</summary>
+    public DownloadProtocol Protocol { get; set; }
+
+    /// <summary>Entity tag used for a conditional resume.</summary>
+    public string? ETag { get; set; }
+
+    /// <summary>Last-modified time used for a conditional resume.</summary>
+    public DateTimeOffset? LastModified { get; set; }
+}

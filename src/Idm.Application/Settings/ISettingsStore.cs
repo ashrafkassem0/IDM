@@ -1,0 +1,58 @@
+using Idm.Domain.Settings;
+
+namespace Idm.Application.Settings;
+
+/// <summary>
+/// Stable names of the settings rows. Each stored value is one JSON document.
+/// </summary>
+public static class SettingsKeys
+{
+    /// <summary>JSON array of capture extensions, such as <c>["mp4","mkv"]</c>.</summary>
+    public const string CaptureExtensions = "capture-extensions";
+
+    /// <summary>JSON array of sites that must not start automatically. An entry may contain <c>*</c>.</summary>
+    public const string SitesNoAutoStart = "sites-no-auto-start";
+
+    /// <summary>JSON array of connection exceptions with a host and a max connection count.</summary>
+    public const string ConnectionExceptions = "connection-exceptions";
+
+    /// <summary>JSON TimeSpan string for the connection timeout, such as <c>"00:00:30"</c>.</summary>
+    public const string ConnectionTimeout = "connection-timeout";
+
+    /// <summary>JSON number for the global connection limit, such as <c>8</c>.</summary>
+    public const string GlobalConnectionLimit = "global-connection-limit";
+
+    /// <summary>
+    /// JSON <c>null</c> when the quota is unlimited, or an object with an amount in bytes and a window.
+    /// </summary>
+    public const string Quota = "quota";
+
+    /// <summary>JSON boolean for silent mode.</summary>
+    public const string SilentMode = "silent-mode";
+
+    /// <summary>JSON string <c>"Light"</c> or <c>"Dark"</c>.</summary>
+    public const string Theme = "theme";
+}
+
+/// <summary>
+/// Reads and writes product settings. Each setting is one JSON value under <see cref="SettingsKeys"/>.
+/// A missing or unreadable value returns that setting's default and does not change any other key.
+/// Cookies and passwords are not part of this store.
+/// </summary>
+public interface ISettingsStore
+{
+    /// <summary>
+    /// Loads every setting.
+    /// Capture extensions, sites that must not start automatically, and connection exceptions
+    /// default to empty lists. The connection timeout defaults to <see cref="AppSettings.DefaultConnectionTimeout"/>,
+    /// the global connection limit to <see cref="AppSettings.DefaultGlobalConnectionLimit"/>,
+    /// the quota to unlimited (null), silent mode to false, and the theme to <see cref="AppTheme.Light"/>.
+    /// </summary>
+    AppSettings Load();
+
+    /// <summary>
+    /// Writes each field of <paramref name="settings"/> as its own JSON value.
+    /// Rows whose keys are not part of this object are left unchanged.
+    /// </summary>
+    void Save(AppSettings settings);
+}

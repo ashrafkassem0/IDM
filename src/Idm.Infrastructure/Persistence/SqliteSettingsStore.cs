@@ -1,0 +1,219 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Idm.Application.Settings;
+using Idm.Domain.Settings;
+using Microsoft.Data.Sqlite;
+
+namespace Idm.Infrastructure.Persistence;
+
+/// <summary>
+/// Stores each product setting as one JSON value in the Settings table.
+/// A missing or corrupt value returns that key's default and leaves every other row unchanged.
+/// Cookies and passwords are not stored.
+/// </summary>
+public sealed class SqliteSettingsStore : ISettingsStore
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) },
+    };
+
+    private readonly IdmDb _database;
+
+    /// <summary>Creates a store on an already opened database.</summary>
+    public SqliteSettingsStore(IdmDb database)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        _database = database;
+    }
+
+    /// <inheritdoc />
+    public AppSettings Load()
+    {
+        var rows = ReadRows();
+        return new AppSettings(
+            ReadStringList(rows, SettingsKeys.CaptureExtensions),
+            ReadStringList(rows, SettingsKeys.SitesNoAutoStart),
+            ReadConnectionExceptions(rows),
+            ReadQuota(rows),
+            ReadTheme(rows),
+            ReadSilentMode(rows),
+            ReadConnectionTimeout(rows),
+            ReadGlobalConnectionLimit(rows));
+    }
+
+    /// <inheritdoc />
+    public void Save(AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        using var transaction = _database.Connection.BeginTransaction();
+        Write(SettingsKeys.CaptureExtensions, JsonSerializer.Serialize(settings.CaptureExtensions, JsonOptions), transaction);
+        Write(SettingsKeys.SitesNoAutoStart, JsonSerializer.Serialize(settings.SiteExceptions, JsonOptions), transaction);
+        Write(SettingsKeys.ConnectionExceptions, JsonSerializer.Serialize(settings.ConnectionExceptions, JsonOptions), transaction);
+        Write(SettingsKeys.ConnectionTimeout, JsonSerializer.Serialize(settings.ConnectionTimeout, JsonOptions), transaction);
+        Write(SettingsKeys.GlobalConnectionLimit, JsonSerializer.Serialize(settings.GlobalConnectionLimit, JsonOptions), transaction);
+        Write(SettingsKeys.Quota, JsonSerializer.Serialize(settings.Quota, JsonOptions), transaction);
+        Write(SettingsKeys.SilentMode, JsonSerializer.Serialize(settings.SilentMode, JsonOptions), transaction);
+        Write(SettingsKeys.Theme, JsonSerializer.Serialize(settings.Theme, JsonOptions), transaction);
+        transaction.Commit();
+    }
+
+    private Dictionary<string, string> ReadRows()
+    {
+        using var command = _database.Connection.CreateCommand();
+        command.CommandText =
+            """
+            SELECT "Key", "Value"
+            FROM Settings;
+            """;
+
+        using var reader = command.ExecuteReader();
+        var rows = new Dictionary<string, string>(StringComparer.Ordinal);
+        while (reader.Read())
+        {
+            if (reader.IsDBNull(0))
+            {
+                continue;
+            }
+
+            var key = reader.GetString(0);
+            rows[key] = reader.IsDBNull(1) ? string.Empty : reader.GetString(1);
+        }
+
+        return rows;
+    }
+
+    private void Write(string key, string json, SqliteTransaction transaction)
+    {
+        using var command = _database.Connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText =
+            """
+            INSERT INTO Settings ("Key", "Value")
+            VALUES ($key, $value)
+            ON CONFLICT ("Key") DO UPDATE SET "Value" = excluded."Value";
+            """;
+        command.Parameters.Add("$key", SqliteType.Text).Value = key;
+        command.Parameters.Add("$value", SqliteType.Text).Value = json;
+        command.ExecuteNonQuery();
+    }
+
+    private static IReadOnlyList<string> ReadStringList(IReadOnlyDictionary<string, string> rows, string key)
+    {
+        if (!TryRead(rows, key, out string[]? values) || values is null || HasBlank(values))
+        {
+            return [];
+        }
+
+        return values;
+    }
+
+    private static IReadOnlyList<HostConnectionLimit> ReadConnectionExceptions(IReadOnlyDictionary<string, string> rows)
+    {
+        if (!TryRead(rows, SettingsKeys.ConnectionExceptions, out List<HostConnectionLimit>? values) || values is null)
+        {
+            return [];
+        }
+
+        return values;
+    }
+
+    private static Quota? ReadQuota(IReadOnlyDictionary<string, string> rows)
+    {
+        if (!rows.TryGetValue(SettingsKeys.Quota, out var json))
+        {
+            return null;
+        }
+
+        if (!TryRead(json, out Quota? quota))
+        {
+            return null;
+        }
+
+        return quota;
+    }
+
+    private static AppTheme ReadTheme(IReadOnlyDictionary<string, string> rows)
+    {
+        if (!TryRead(rows, SettingsKeys.Theme, out AppTheme theme) || !Enum.IsDefined(theme))
+        {
+            return AppTheme.Light;
+        }
+
+        return theme;
+    }
+
+    private static bool ReadSilentMode(IReadOnlyDictionary<string, string> rows)
+    {
+        if (!TryRead(rows, SettingsKeys.SilentMode, out bool silentMode))
+        {
+            return false;
+        }
+
+        return silentMode;
+    }
+
+    private static TimeSpan ReadConnectionTimeout(IReadOnlyDictionary<string, string> rows)
+    {
+        if (!TryRead(rows, SettingsKeys.ConnectionTimeout, out TimeSpan timeout) || timeout <= TimeSpan.Zero)
+        {
+            return AppSettings.DefaultConnectionTimeout;
+        }
+
+        return timeout;
+    }
+
+    private static int ReadGlobalConnectionLimit(IReadOnlyDictionary<string, string> rows)
+    {
+        if (!TryRead(rows, SettingsKeys.GlobalConnectionLimit, out int limit) || limit < 1)
+        {
+            return AppSettings.DefaultGlobalConnectionLimit;
+        }
+
+        return limit;
+    }
+
+    private static bool TryRead<T>(IReadOnlyDictionary<string, string> rows, string key, out T? value)
+    {
+        value = default;
+        return rows.TryGetValue(key, out var json) && TryRead(json, out value);
+    }
+
+    private static bool TryRead<T>(string json, out T? value)
+    {
+        try
+        {
+            value = JsonSerializer.Deserialize<T>(json, JsonOptions);
+            return true;
+        }
+        catch (Exception exception) when (IsUnreadable(exception))
+        {
+            value = default;
+            return false;
+        }
+    }
+
+    private static bool HasBlank(string[] values)
+    {
+        foreach (var value in values)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsUnreadable(Exception exception)
+        => exception is JsonException
+            or ArgumentException
+            or FormatException
+            or InvalidOperationException
+            or NotSupportedException
+            or OverflowException;
+}

@@ -1,0 +1,152 @@
+using Idm.Domain;
+
+namespace Idm.Domain.Settings;
+
+/// <summary>Light or dark interface.</summary>
+public enum AppTheme
+{
+    /// <summary>Light interface.</summary>
+    Light,
+
+    /// <summary>Dark interface.</summary>
+    Dark,
+}
+
+/// <summary>
+/// A transfer cap shared by every worker. Null on <see cref="AppSettings"/> means the cap is off.
+/// </summary>
+public sealed record Quota
+{
+    /// <summary>Stores a byte allowance and the length of the window it refills on.</summary>
+    public Quota(long amountBytes, TimeSpan window)
+    {
+        if (amountBytes < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(amountBytes), amountBytes, "The quota amount cannot be negative.");
+        }
+
+        if (window <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(window), window, "The quota window must be longer than zero.");
+        }
+
+        AmountBytes = amountBytes;
+        Window = window;
+    }
+
+    /// <summary>Bytes that may be written during <see cref="Window"/>.</summary>
+    public long AmountBytes { get; }
+
+    /// <summary>How long the allowance lasts before it refills.</summary>
+    public TimeSpan Window { get; }
+}
+
+/// <summary>A host pattern and the most connections a matching download may hold.</summary>
+public sealed record HostConnectionLimit
+{
+    /// <summary>
+    /// Stores one connection exception. <paramref name="host"/> may contain <c>*</c>.
+    /// </summary>
+    public HostConnectionLimit(string host, int maxConnections)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(host);
+        if (maxConnections < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxConnections), maxConnections, "Max connections must be at least 1.");
+        }
+
+        Host = host;
+        MaxConnections = maxConnections;
+    }
+
+    /// <summary>Host pattern, such as <c>*.example.com</c>.</summary>
+    public string Host { get; }
+
+    /// <summary>Most connections a matching host may use.</summary>
+    public int MaxConnections { get; }
+}
+
+/// <summary>
+/// Options kept on the settings object. Nothing is read from or written to disk.
+/// </summary>
+public sealed record AppSettings
+{
+    /// <summary>Connection timeout used when the caller omits one, or when a stored value cannot be read.</summary>
+    public static readonly TimeSpan DefaultConnectionTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>Global connection limit used when the caller omits one, or when a stored value cannot be read.</summary>
+    public const int DefaultGlobalConnectionLimit = 8;
+
+    /// <summary>
+    /// Stores capture extensions, site and connection exceptions, an optional quota, the theme, silent mode,
+    /// the connection timeout, and the global connection limit.
+    /// A null <paramref name="connectionTimeout"/> uses <see cref="DefaultConnectionTimeout"/>.
+    /// A null <paramref name="globalConnectionLimit"/> uses <see cref="DefaultGlobalConnectionLimit"/>.
+    /// </summary>
+    public AppSettings(
+        IReadOnlyList<string> captureExtensions,
+        IReadOnlyList<string> siteExceptions,
+        IReadOnlyList<HostConnectionLimit> connectionExceptions,
+        Quota? quota,
+        AppTheme theme,
+        bool silentMode,
+        TimeSpan? connectionTimeout = null,
+        int? globalConnectionLimit = null)
+    {
+        if (!Enum.IsDefined(theme))
+        {
+            throw new ArgumentOutOfRangeException(nameof(theme), theme, "Theme is not defined.");
+        }
+
+        var timeout = connectionTimeout ?? DefaultConnectionTimeout;
+        if (timeout <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(connectionTimeout),
+                timeout,
+                "The connection timeout must be longer than zero.");
+        }
+
+        var connectionLimit = globalConnectionLimit ?? DefaultGlobalConnectionLimit;
+        if (connectionLimit < 1)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(globalConnectionLimit),
+                connectionLimit,
+                "The global connection limit must be at least 1.");
+        }
+
+        CaptureExtensions = ListCopies.Strings(captureExtensions, nameof(captureExtensions));
+        SiteExceptions = ListCopies.Strings(siteExceptions, nameof(siteExceptions));
+        ConnectionExceptions = ListCopies.Items(connectionExceptions, nameof(connectionExceptions));
+        Quota = quota;
+        Theme = theme;
+        SilentMode = silentMode;
+        ConnectionTimeout = timeout;
+        GlobalConnectionLimit = connectionLimit;
+    }
+
+    /// <summary>Extensions captured from the browser.</summary>
+    public IReadOnlyList<string> CaptureExtensions { get; }
+
+    /// <summary>Sites that must not start automatically. An entry may contain <c>*</c>.</summary>
+    public IReadOnlyList<string> SiteExceptions { get; }
+
+    /// <summary>Per-host connection caps.</summary>
+    public IReadOnlyList<HostConnectionLimit> ConnectionExceptions { get; }
+
+    /// <summary>Byte allowance and its window. Null when the allowance is unlimited.</summary>
+    public Quota? Quota { get; }
+
+    /// <summary>Light or dark interface.</summary>
+    public AppTheme Theme { get; }
+
+    /// <summary>When set, start, progress, and completion prompts stay hidden.</summary>
+    public bool SilentMode { get; }
+
+    /// <summary>How long a connection may wait before it is given up.</summary>
+    public TimeSpan ConnectionTimeout { get; }
+
+    /// <summary>Most connections a download may open when the host has no exception.</summary>
+    public int GlobalConnectionLimit { get; }
+}

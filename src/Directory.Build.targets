@@ -1,0 +1,58 @@
+<Project>
+
+  <!--
+    Runs as part of every project build in this solution.
+    Fails the build (Error, not Warning) when a layer reference is introduced
+    that the architecture forbids.
+  -->
+  <Target Name="EnforceLayerReferences"
+          BeforeTargets="Restore;Build;_GenerateRestoreProjectPathWalk"
+          Condition="'$(LayerReferencesEnforced)' != 'true'">
+    <PropertyGroup>
+      <LayerReferencesEnforced>true</LayerReferencesEnforced>
+    </PropertyGroup>
+    <ItemGroup>
+      <_DomainProjectReference Include="@(ProjectReference)"
+                               Condition="'$(MSBuildProjectName)' == 'Idm.Domain'" />
+      <_DomainPackageReference Include="@(PackageReference)"
+                               Condition="'$(MSBuildProjectName)' == 'Idm.Domain'" />
+
+      <_EngineReferenceName Include="@(ProjectReference->'%(Filename)')"
+                            Condition="'$(MSBuildProjectName)' == 'Idm.Engine'" />
+      <_EngineSqlitePackage Include="@(PackageReference)"
+                            Condition="'$(MSBuildProjectName)' == 'Idm.Engine' and '%(Identity)' == 'Microsoft.Data.Sqlite'" />
+      <_EngineSourceFile Include="$(MSBuildProjectDirectory)\**\*.cs"
+                         Exclude="$(MSBuildProjectDirectory)\bin\**\*.cs;$(MSBuildProjectDirectory)\obj\**\*.cs"
+                         Condition="'$(MSBuildProjectName)' == 'Idm.Engine'" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <_EngineForbiddenReference Include="@(_EngineReferenceName)"
+                                 Condition="'%(_EngineReferenceName.Identity)' == 'Idm.Infrastructure' or '%(_EngineReferenceName.Identity)' == 'Idm.App'" />
+    </ItemGroup>
+
+    <ReadLinesFromFile File="%(_EngineSourceFile.FullPath)"
+                       Condition="'@(_EngineSourceFile)' != ''">
+      <Output TaskParameter="Lines" ItemName="_EngineSourceLine" />
+    </ReadLinesFromFile>
+
+    <ItemGroup>
+      <_EngineForbiddenSource Include="@(_EngineSourceLine)"
+                              Condition="$([System.String]::Copy('%(Identity)').Contains('System.Windows')) or $([System.String]::Copy('%(Identity)').Contains('Microsoft.Data.Sqlite'))" />
+    </ItemGroup>
+
+    <Error Condition="'@(_DomainProjectReference)' != ''"
+           Text="Idm.Domain must not reference any other project. Found: @(_DomainProjectReference)" />
+    <Error Condition="'@(_DomainPackageReference)' != ''"
+           Text="Idm.Domain must not reference any package. Found: @(_DomainPackageReference)" />
+    <Error Condition="'@(_EngineForbiddenReference)' != ''"
+           Text="Idm.Engine must not reference Idm.Infrastructure or Idm.App. Found: @(_EngineForbiddenReference)" />
+    <Error Condition="'@(_EngineSqlitePackage)' != ''"
+           Text="Idm.Engine must not reference Microsoft.Data.Sqlite. Found: @(_EngineSqlitePackage)" />
+    <Error Condition="'$(MSBuildProjectName)' == 'Idm.Engine' and ('$(UseWPF)' == 'true' or '$(UseWindowsForms)' == 'true')"
+           Text="Idm.Engine must not use WPF or Windows Forms." />
+    <Error Condition="'@(_EngineForbiddenSource)' != ''"
+           Text="Idm.Engine must not use System.Windows or Microsoft.Data.Sqlite. Found: @(_EngineForbiddenSource)" />
+  </Target>
+
+</Project>

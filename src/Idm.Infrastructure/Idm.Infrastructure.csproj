@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Idm.Application\Idm.Application.csproj" />
+    <ProjectReference Include="..\Idm.Domain\Idm.Domain.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="Persistence\Migrations\V1.sql" />
+    <EmbeddedResource Include="Persistence\Migrations\V1.sql">
+      <LogicalName>Idm.Infrastructure.Persistence.Migrations.V1.sql</LogicalName>
+    </EmbeddedResource>
+    <Content Include="Persistence\Migrations\V1.sql">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+</Project>
