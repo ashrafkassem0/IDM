@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="App.Title" xml:space="preserve"><value>مدير التحميل</value></data>
+  <data name="Main.Add" xml:space="preserve"><value>إضافة</value></data>
+  <data name="Main.Start" xml:space="preserve"><value>بدء</value></data>
+  <data name="Main.Stop" xml:space="preserve"><value>إيقاف</value></data>
+  <data name="Main.Delete" xml:space="preserve"><value>حذف</value></data>
+  <data name="Dialog.Title" xml:space="preserve"><value>معلومات ملف التحميل</value></data>
+  <data name="Dialog.Address" xml:space="preserve"><value>العنوان</value></data>
+  <data name="Dialog.FileName" xml:space="preserve"><value>اسم الملف</value></data>
+  <data name="Dialog.Description" xml:space="preserve"><value>الوصف</value></data>
+  <data name="Dialog.Category" xml:space="preserve"><value>التصنيف</value></data>
+  <data name="Dialog.Folder" xml:space="preserve"><value>المجلد</value></data>
+  <data name="Dialog.Queue" xml:space="preserve"><value>الطابور</value></data>
+  <data name="Dialog.Start" xml:space="preserve"><value>بدء</value></data>
+  <data name="Dialog.DownloadLater" xml:space="preserve"><value>تحميل لاحقاً</value></data>
+  <data name="Dialog.Cancel" xml:space="preserve"><value>إلغاء</value></data>
+  <data name="Grid.Queue" xml:space="preserve"><value>الطابور</value></data>
+  <data name="Grid.Address" xml:space="preserve"><value>العنوان</value></data>
+  <data name="Grid.State" xml:space="preserve"><value>الحالة</value></data>
+  <data name="Grid.Received" xml:space="preserve"><value>المستلم</value></data>
+  <data name="Grid.Total" xml:space="preserve"><value>الإجمالي</value></data>
+  <data name="Tree.GrabberProjects" xml:space="preserve"><value>مشاريع الجالب</value></data>
+  <data name="QueueIcon.Yellow" xml:space="preserve"><value>أصفر</value></data>
+  <data name="QueueIcon.Green" xml:space="preserve"><value>أخضر</value></data>
+  <data name="QueueIcon.ThreeFiles" xml:space="preserve"><value>ثلاثة ملفات</value></data>
+  <data name="QueueIcon.TwoFiles" xml:space="preserve"><value>ملفان</value></data>
+  <data name="QueueIcon.Clock" xml:space="preserve"><value>ساعة</value></data>
+  <data name="QueueIcon.Separator" xml:space="preserve"><value>، </value></data>
+  <data name="State.Created" xml:space="preserve"><value>أُنشئ</value></data>
+  <data name="State.Queued" xml:space="preserve"><value>في الانتظار</value></data>
+  <data name="State.Resolving" xml:space="preserve"><value>جارٍ التحقق</value></data>
+  <data name="State.Downloading" xml:space="preserve"><value>قيد التحميل</value></data>
+  <data name="State.Paused" xml:space="preserve"><value>متوقف مؤقتاً</value></data>
+  <data name="State.Assembling" xml:space="preserve"><value>جارٍ التجميع</value></data>
+  <data name="State.Scanning" xml:space="preserve"><value>جارٍ الفحص</value></data>
+  <data name="State.Completed" xml:space="preserve"><value>اكتمل</value></data>
+  <data name="State.Failed" xml:space="preserve"><value>فشل</value></data>
+  <data name="Progress.Title" xml:space="preserve"><value>تقدم التحميل</value></data>
+  <data name="Progress.Unknown" xml:space="preserve"><value>غير معروف</value></data>
+  <data name="Startup.Failed" xml:space="preserve"><value>تعذر تشغيل البرنامج.</value></data>
+  <data name="ResumeNotSupported" xml:space="preserve"><value>الخادم لا يدعم استئناف التحميل.</value></data>
+  <data name="ProtocolNotSupported" xml:space="preserve"><value>موصّل البروتوكول غير مكتمل.</value></data>
+</root>

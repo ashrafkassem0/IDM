@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0-windows</TargetFramework>
+        <UseWPF>true</UseWPF>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="xunit" />
+        <PackageReference Include="xunit.runner.visualstudio">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Idm.App\Idm.App.csproj" />
+        <ProjectReference Include="..\Idm.Engine\Idm.Engine.csproj" />
+        <ProjectReference Include="..\Idm.Application\Idm.Application.csproj" />
+        <ProjectReference Include="..\Idm.Domain\Idm.Domain.csproj" />
+        <ProjectReference Include="..\Idm.Infrastructure\Idm.Infrastructure.csproj" />
+    </ItemGroup>
+
+</Project>

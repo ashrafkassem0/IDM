@@ -32,6 +32,12 @@ public static class SettingsKeys
 
     /// <summary>JSON string <c>"Light"</c> or <c>"Dark"</c>.</summary>
     public const string Theme = "theme";
+
+    /// <summary>JSON string path of the completion wav. An empty string plays nothing.</summary>
+    public const string CompletionSound = "completion-sound";
+
+    /// <summary>JSON string path of the failure wav. An empty string plays nothing.</summary>
+    public const string FailureSound = "failure-sound";
 }
 
 /// <summary>
@@ -46,7 +52,8 @@ public interface ISettingsStore
     /// Capture extensions, sites that must not start automatically, and connection exceptions
     /// default to empty lists. The connection timeout defaults to <see cref="AppSettings.DefaultConnectionTimeout"/>,
     /// the global connection limit to <see cref="AppSettings.DefaultGlobalConnectionLimit"/>,
-    /// the quota to unlimited (null), silent mode to false, and the theme to <see cref="AppTheme.Light"/>.
+    /// the quota to unlimited (null), silent mode to false, the theme to <see cref="AppTheme.Light"/>,
+    /// and the completion and failure sound paths to empty.
     /// </summary>
     AppSettings Load();
 

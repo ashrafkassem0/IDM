@@ -32,7 +32,8 @@ public sealed class DownloadJob
         Guid? queueId = null,
         int attempts = 0,
         string? etag = null,
-        DateTimeOffset? lastModified = null)
+        DateTimeOffset? lastModified = null,
+        Guid? categoryId = null)
     {
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(tempPath);
@@ -47,6 +48,7 @@ public sealed class DownloadJob
         TotalBytes = totalBytes;
         ReceivedBytes = receivedBytes;
         QueueId = queueId;
+        CategoryId = categoryId;
         Attempts = attempts;
         ETag = etag;
         LastModified = lastModified;
@@ -75,6 +77,9 @@ public sealed class DownloadJob
 
     /// <summary>Queue that owns this job, when it is still queued.</summary>
     public Guid? QueueId { get; set; }
+
+    /// <summary>Category this job belongs to, when one was chosen. Empty when the job is uncategorized.</summary>
+    public Guid? CategoryId { get; set; }
 
     /// <summary>Attempts in the current cycle.</summary>
     public int Attempts { get; set; }

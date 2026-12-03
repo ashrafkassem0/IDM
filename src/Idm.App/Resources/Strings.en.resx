@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="App.Title" xml:space="preserve"><value>Internet Download Manager</value></data>
+  <data name="Main.Add" xml:space="preserve"><value>Add</value></data>
+  <data name="Main.Start" xml:space="preserve"><value>Start</value></data>
+  <data name="Main.Stop" xml:space="preserve"><value>Stop</value></data>
+  <data name="Main.Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Dialog.Title" xml:space="preserve"><value>Download File Info</value></data>
+  <data name="Dialog.Address" xml:space="preserve"><value>Address</value></data>
+  <data name="Dialog.FileName" xml:space="preserve"><value>File name</value></data>
+  <data name="Dialog.Description" xml:space="preserve"><value>Description</value></data>
+  <data name="Dialog.Category" xml:space="preserve"><value>Category</value></data>
+  <data name="Dialog.Folder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Dialog.Queue" xml:space="preserve"><value>Queue</value></data>
+  <data name="Dialog.Start" xml:space="preserve"><value>Start</value></data>
+  <data name="Dialog.DownloadLater" xml:space="preserve"><value>Download later</value></data>
+  <data name="Dialog.Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Grid.Queue" xml:space="preserve"><value>Queue</value></data>
+  <data name="Grid.Address" xml:space="preserve"><value>Address</value></data>
+  <data name="Grid.State" xml:space="preserve"><value>State</value></data>
+  <data name="Grid.Received" xml:space="preserve"><value>Received</value></data>
+  <data name="Grid.Total" xml:space="preserve"><value>Total</value></data>
+  <data name="Tree.GrabberProjects" xml:space="preserve"><value>Grabber projects</value></data>
+  <data name="QueueIcon.Yellow" xml:space="preserve"><value>yellow</value></data>
+  <data name="QueueIcon.Green" xml:space="preserve"><value>green</value></data>
+  <data name="QueueIcon.ThreeFiles" xml:space="preserve"><value>three files</value></data>
+  <data name="QueueIcon.TwoFiles" xml:space="preserve"><value>two files</value></data>
+  <data name="QueueIcon.Clock" xml:space="preserve"><value>clock</value></data>
+  <data name="QueueIcon.Separator" xml:space="preserve"><value>, </value></data>
+  <data name="State.Created" xml:space="preserve"><value>Created</value></data>
+  <data name="State.Queued" xml:space="preserve"><value>Queued</value></data>
+  <data name="State.Resolving" xml:space="preserve"><value>Resolving</value></data>
+  <data name="State.Downloading" xml:space="preserve"><value>Downloading</value></data>
+  <data name="State.Paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="State.Assembling" xml:space="preserve"><value>Assembling</value></data>
+  <data name="State.Scanning" xml:space="preserve"><value>Scanning</value></data>
+  <data name="State.Completed" xml:space="preserve"><value>Completed</value></data>
+  <data name="State.Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Progress.Title" xml:space="preserve"><value>Download progress</value></data>
+  <data name="Progress.Unknown" xml:space="preserve"><value>unknown</value></data>
+  <data name="Startup.Failed" xml:space="preserve"><value>The program could not start.</value></data>
+  <data name="ResumeNotSupported" xml:space="preserve"><value>The server does not support resuming this download.</value></data>
+  <data name="ProtocolNotSupported" xml:space="preserve"><value>This protocol connector is not available.</value></data>
+  <data name="Fallback.EnglishOnly" xml:space="preserve"><value>Fixed English message</value><comment>Arabic omits this key so the UI can fall back to English.</comment></data>
+</root>

@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS Downloads (
     Attempts INTEGER NOT NULL,
     Protocol TEXT NOT NULL,
     ETag TEXT NULL,
-    LastModified TEXT NULL
+    LastModified TEXT NULL,
+    CategoryId TEXT NULL
 );
 
 CREATE TABLE IF NOT EXISTS Segments (

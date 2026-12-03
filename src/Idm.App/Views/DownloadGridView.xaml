@@ -1,0 +1,19 @@
+<UserControl x:Class="Idm.App.Views.DownloadGridView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:Idm.App.Resources">
+    <ListView ItemsSource="{Binding Jobs}"
+              SelectedItem="{Binding SelectedItem}"
+              Background="{DynamicResource Theme.Surface}"
+              Foreground="{DynamicResource Theme.Text}">
+        <ListView.View>
+            <GridView>
+                <GridViewColumn Header="{loc:Text Key=Grid.Queue}" DisplayMemberBinding="{Binding QueueIconDescription}" Width="180" />
+                <GridViewColumn Header="{loc:Text Key=Grid.Address}" DisplayMemberBinding="{Binding Url}" Width="420" />
+                <GridViewColumn Header="{loc:Text Key=Grid.State}" DisplayMemberBinding="{Binding StateText}" Width="120" />
+                <GridViewColumn Header="{loc:Text Key=Grid.Received}" DisplayMemberBinding="{Binding ReceivedBytes}" Width="120" />
+                <GridViewColumn Header="{loc:Text Key=Grid.Total}" DisplayMemberBinding="{Binding TotalBytes}" Width="120" />
+            </GridView>
+        </ListView.View>
+    </ListView>
+</UserControl>

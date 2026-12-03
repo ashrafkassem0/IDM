@@ -113,6 +113,8 @@ public class DomainShapeTests
         Assert.Equal(TimeSpan.FromHours(1), settings.Quota.Window);
         Assert.Equal(AppTheme.Dark, settings.Theme);
         Assert.True(settings.SilentMode);
+        Assert.Equal(string.Empty, settings.CompletionSoundPath);
+        Assert.Equal(string.Empty, settings.FailureSoundPath);
 
         var unlimited = new AppSettings([], ["localhost"], [], quota: null, AppTheme.Light, silentMode: false);
         Assert.Null(unlimited.Quota);

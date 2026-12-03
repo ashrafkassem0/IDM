@@ -3,10 +3,31 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:Idm.App"
+        xmlns:loc="clr-namespace:Idm.App.Resources"
+        xmlns:vm="clr-namespace:Idm.App.ViewModels"
+        xmlns:views="clr-namespace:Idm.App.Views"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
-
-    </Grid>
+        d:DataContext="{d:DesignInstance Type=vm:MainViewModel, IsDesignTimeCreatable=False}"
+        Title="{loc:Text Key=App.Title}"
+        Language="ar"
+        FlowDirection="RightToLeft"
+        Height="450" Width="800"
+        Background="{DynamicResource Theme.Surface}"
+        Foreground="{DynamicResource Theme.Text}">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8">
+            <Button Content="{loc:Text Key=Main.Add}" Command="{Binding Commands.Add}" Margin="0,0,8,0" Padding="12,4" />
+            <Button Content="{loc:Text Key=Main.Start}" Command="{Binding Commands.Start}" Margin="0,0,8,0" Padding="12,4" />
+            <Button Content="{loc:Text Key=Main.Stop}" Command="{Binding Commands.Stop}" Margin="0,0,8,0" Padding="12,4" />
+            <Button Content="{loc:Text Key=Main.Delete}" Command="{Binding Commands.Delete}" Padding="12,4" />
+        </StackPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="240" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <views:CategoryTreeView Grid.Column="0" />
+            <views:DownloadGridView Grid.Column="1" />
+        </Grid>
+    </DockPanel>
 </Window>

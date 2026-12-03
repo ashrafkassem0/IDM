@@ -41,7 +41,9 @@ public sealed class SqliteSettingsStore : ISettingsStore
             ReadTheme(rows),
             ReadSilentMode(rows),
             ReadConnectionTimeout(rows),
-            ReadGlobalConnectionLimit(rows));
+            ReadGlobalConnectionLimit(rows),
+            ReadSoundPath(rows, SettingsKeys.CompletionSound),
+            ReadSoundPath(rows, SettingsKeys.FailureSound));
     }
 
     /// <inheritdoc />
@@ -58,6 +60,8 @@ public sealed class SqliteSettingsStore : ISettingsStore
         Write(SettingsKeys.Quota, JsonSerializer.Serialize(settings.Quota, JsonOptions), transaction);
         Write(SettingsKeys.SilentMode, JsonSerializer.Serialize(settings.SilentMode, JsonOptions), transaction);
         Write(SettingsKeys.Theme, JsonSerializer.Serialize(settings.Theme, JsonOptions), transaction);
+        Write(SettingsKeys.CompletionSound, JsonSerializer.Serialize(settings.CompletionSoundPath, JsonOptions), transaction);
+        Write(SettingsKeys.FailureSound, JsonSerializer.Serialize(settings.FailureSoundPath, JsonOptions), transaction);
         transaction.Commit();
     }
 
@@ -144,6 +148,16 @@ public sealed class SqliteSettingsStore : ISettingsStore
         }
 
         return theme;
+    }
+
+    private static string ReadSoundPath(IReadOnlyDictionary<string, string> rows, string key)
+    {
+        if (!TryRead(rows, key, out string? path) || string.IsNullOrWhiteSpace(path))
+        {
+            return string.Empty;
+        }
+
+        return path.Trim();
     }
 
     private static bool ReadSilentMode(IReadOnlyDictionary<string, string> rows)

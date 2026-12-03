@@ -72,13 +72,39 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
         command.CommandText =
             """
             SELECT Id, State, Url, TempPath, FinalPath, TotalBytes, ReceivedBytes,
-                   QueueId, Attempts, Protocol, ETag, LastModified
+                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId
             FROM Downloads
             WHERE State = $state
             ORDER BY Id;
             """;
         AddText(command, "$state", FormatEnum(state));
         return ReadJobs(command);
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<DownloadJob> List()
+    {
+        using var command = CreateCommand();
+        command.CommandText =
+            """
+            SELECT Id, State, Url, TempPath, FinalPath, TotalBytes, ReceivedBytes,
+                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId
+            FROM Downloads
+            ORDER BY Id;
+            """;
+        return ReadJobs(command);
+    }
+
+    /// <inheritdoc />
+    public void Remove(Guid id)
+    {
+        ExecuteInTransaction(transaction =>
+        {
+            using var command = CreateCommand(transaction);
+            command.CommandText = "DELETE FROM Downloads WHERE Id = $id;";
+            AddText(command, "$id", FormatGuid(id));
+            command.ExecuteNonQuery();
+        });
     }
 
     /// <summary>
@@ -99,10 +125,10 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
             """
             INSERT INTO Downloads (
                 Id, State, Url, TempPath, FinalPath, TotalBytes, ReceivedBytes,
-                QueueId, Attempts, Protocol, ETag, LastModified)
+                QueueId, Attempts, Protocol, ETag, LastModified, CategoryId)
             VALUES (
                 $id, $state, $url, $tempPath, $finalPath, $totalBytes, $receivedBytes,
-                $queueId, $attempts, $protocol, $etag, $lastModified);
+                $queueId, $attempts, $protocol, $etag, $lastModified, $categoryId);
             """;
         BindJob(command, job);
         command.ExecuteNonQuery();
@@ -124,7 +150,8 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
                 Attempts = $attempts,
                 Protocol = $protocol,
                 ETag = $etag,
-                LastModified = $lastModified
+                LastModified = $lastModified,
+                CategoryId = $categoryId
             WHERE Id = $id;
             """;
         BindJob(command, job);
@@ -168,7 +195,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
         command.CommandText =
             """
             SELECT Id, State, Url, TempPath, FinalPath, TotalBytes, ReceivedBytes,
-                   QueueId, Attempts, Protocol, ETag, LastModified
+                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId
             FROM Downloads
             WHERE Id = $id;
             """;
@@ -224,6 +251,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
         AddText(command, "$protocol", FormatEnum(job.Protocol));
         AddText(command, "$etag", job.ETag);
         AddText(command, "$lastModified", FormatTimestamp(job.LastModified));
+        AddText(command, "$categoryId", job.CategoryId is Guid categoryId ? FormatGuid(categoryId) : null);
     }
 
     private static DownloadJob ReadJob(SqliteDataReader reader)
@@ -240,7 +268,8 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
             queueId: ReadNullableGuid(reader, 7),
             attempts: reader.GetInt32(8),
             etag: ReadNullableString(reader, 10),
-            lastModified: ReadTimestamp(reader, 11));
+            lastModified: ReadTimestamp(reader, 11),
+            categoryId: ReadNullableGuid(reader, 12));
     }
 
     private static Segment ReadSegment(SqliteDataReader reader)

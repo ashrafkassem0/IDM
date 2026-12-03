@@ -27,4 +27,15 @@ public interface IDownloadRepository
     /// Returns jobs in <paramref name="state"/>, ordered by id. Segment rows are not loaded.
     /// </summary>
     IReadOnlyList<DownloadJob> ListByState(DownloadState state);
+
+    /// <summary>
+    /// Returns every job, ordered by id. Segment rows are not loaded.
+    /// </summary>
+    IReadOnlyList<DownloadJob> List();
+
+    /// <summary>
+    /// Removes the job row and its segment rows.
+    /// A missing id leaves the store unchanged.
+    /// </summary>
+    void Remove(Guid id);
 }

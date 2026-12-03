@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
+using Idm.Domain.Downloads;
 using Idm.Engine.IO;
 using Idm.Engine.Protocols;
+using Idm.Engine.Quota;
 
 namespace Idm.Engine.Workers;
 
@@ -11,6 +13,8 @@ namespace Idm.Engine.Workers;
 /// A successful pass flushes once more even when that interval has not elapsed.
 /// Cancellation stops the read and keeps the file at the last successful flush.
 /// A <see cref="ResumeRejectedException"/> stops the pass without trimming the file and without reading from byte 0 again.
+/// A <see cref="QuotaGovernor"/> stops further reads when the shared allowance reaches zero.
+/// Bytes already flushed stay on disk. This type does not change <see cref="DownloadJob.Attempts"/>.
 /// </summary>
 public sealed class DownloadWorker
 {
@@ -26,18 +30,24 @@ public sealed class DownloadWorker
     /// <param name="progress">
     /// Notified after each flush. <see cref="DownloadProgress.Received"/> is the flushed byte count.
     /// </param>
+    /// <param name="quota">
+    /// Shared allowance. Null does not limit the pass.
+    /// When the allowance reaches zero, the pass stops and the result can be turned into a quota pause.
+    /// Flushed bytes are kept, and <see cref="DownloadJob.Attempts"/> is not changed because this type does not own the job.
+    /// </param>
     /// <exception cref="ResumeRejectedException">
     /// The server returned 200 OK for a start greater than zero.
     /// The destination file is left as it was, and this method does not send another request from byte 0.
     /// </exception>
-    public async Task DownloadAsync(
+    public async Task<DownloadPassResult> DownloadAsync(
         IProtocolClient client,
         string destinationPath,
         Uri address,
         long start,
         long? end,
         IProgress<DownloadProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        QuotaGovernor? quota = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
@@ -58,7 +68,7 @@ public sealed class DownloadWorker
 
         if (cancellationToken.IsCancellationRequested)
         {
-            return;
+            return DownloadPassResult.Completed;
         }
 
         var total = RangeLength(start, end);
@@ -86,7 +96,8 @@ public sealed class DownloadWorker
                         total,
                         state,
                         progress,
-                        cancellationToken)
+                        cancellationToken,
+                        quota)
                     .ConfigureAwait(false);
             }
             catch (OperationCanceledException)
@@ -108,12 +119,25 @@ public sealed class DownloadWorker
             }
         }
 
+        // A quota pause keeps the last flush. It is not a cancellation, so the file is not trimmed.
         if (cancelled)
         {
             TrimPastFlush(destinationPath, state.FlushedEnd);
         }
 
         rejection?.Throw();
+
+        if (!cancelled && state.StoppedForQuota)
+        {
+            if (state.ResumeAt is not DateTimeOffset resumeAt)
+            {
+                throw new InvalidOperationException("A quota pause is missing the next window start.");
+            }
+
+            return DownloadPassResult.QuotaStop(resumeAt);
+        }
+
+        return DownloadPassResult.Completed;
     }
 
     private static async Task TransferAsync(
@@ -123,7 +147,8 @@ public sealed class DownloadWorker
         long? total,
         PassState state,
         IProgress<DownloadProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        QuotaGovernor? quota)
     {
         var buffer = new byte[16 * 1024];
         var offset = start;
@@ -148,31 +173,94 @@ public sealed class DownloadWorker
                 }
             }
 
-            var readTask = content.ReadAsync(buffer.AsMemory(0, count), cancellationToken).AsTask();
-            state.OutstandingRead = readTask;
-
-            while (!readTask.IsCompleted && pending > 0)
+            var held = 0L;
+            try
             {
-                var dueIn = CheckpointInterval - (clock.Elapsed - lastCheckpoint);
-                if (dueIn <= TimeSpan.Zero)
+                if (quota is not null)
                 {
-                    pending = await CheckpointAsync(
-                            writer,
-                            start,
-                            pending,
-                            total,
-                            state,
-                            progress,
-                            cancellationToken,
-                            flushEvenIfEmpty: false)
-                        .ConfigureAwait(false);
-                    lastCheckpoint = clock.Elapsed;
-                    continue;
+                    var consumption = quota.TryConsume(count);
+                    if (consumption.Granted == 0)
+                    {
+                        state.StoppedForQuota = true;
+                        state.ResumeAt = consumption.NextWindowStart
+                            ?? throw new InvalidOperationException(
+                                "A closed quota window is missing its next opening time.");
+                        break;
+                    }
+
+                    held = consumption.Granted;
+                    count = (int)consumption.Granted;
                 }
 
-                var checkpointTurn = await WaitForCheckpointTurnAsync(readTask, dueIn, cancellationToken)
+                var readTask = content.ReadAsync(buffer.AsMemory(0, count), cancellationToken).AsTask();
+                state.OutstandingRead = readTask;
+
+                while (!readTask.IsCompleted && pending > 0)
+                {
+                    var dueIn = CheckpointInterval - (clock.Elapsed - lastCheckpoint);
+                    if (dueIn <= TimeSpan.Zero)
+                    {
+                        pending = await CheckpointAsync(
+                                writer,
+                                start,
+                                pending,
+                                total,
+                                state,
+                                progress,
+                                cancellationToken,
+                                flushEvenIfEmpty: false)
+                            .ConfigureAwait(false);
+                        lastCheckpoint = clock.Elapsed;
+                        continue;
+                    }
+
+                    var checkpointTurn = await WaitForCheckpointTurnAsync(readTask, dueIn, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (checkpointTurn && pending > 0 && clock.Elapsed - lastCheckpoint >= CheckpointInterval)
+                    {
+                        pending = await CheckpointAsync(
+                                writer,
+                                start,
+                                pending,
+                                total,
+                                state,
+                                progress,
+                                cancellationToken,
+                                flushEvenIfEmpty: false)
+                            .ConfigureAwait(false);
+                        lastCheckpoint = clock.Elapsed;
+                    }
+                }
+
+                var read = await readTask.ConfigureAwait(false);
+                state.OutstandingRead = null;
+                if (quota is not null && read < held)
+                {
+                    var unused = held - read;
+                    held = read;
+                    quota.Release(unused);
+                }
+
+                if (read == 0)
+                {
+                    break;
+                }
+
+                await writer
+                    .WriteAsync(offset, buffer.AsMemory(0, read), cancellationToken)
                     .ConfigureAwait(false);
-                if (checkpointTurn && pending > 0 && clock.Elapsed - lastCheckpoint >= CheckpointInterval)
+                held = 0;
+                offset += read;
+                pending += read;
+
+                if (quota is not null && quota.NextWindowStart is DateTimeOffset resumeAt)
+                {
+                    state.StoppedForQuota = true;
+                    state.ResumeAt = resumeAt;
+                    break;
+                }
+
+                if (pending > 0 && clock.Elapsed - lastCheckpoint >= CheckpointInterval)
                 {
                     pending = await CheckpointAsync(
                             writer,
@@ -187,33 +275,12 @@ public sealed class DownloadWorker
                     lastCheckpoint = clock.Elapsed;
                 }
             }
-
-            var read = await readTask.ConfigureAwait(false);
-            state.OutstandingRead = null;
-            if (read == 0)
+            finally
             {
-                break;
-            }
-
-            await writer
-                .WriteAsync(offset, buffer.AsMemory(0, read), cancellationToken)
-                .ConfigureAwait(false);
-            offset += read;
-            pending += read;
-
-            if (pending > 0 && clock.Elapsed - lastCheckpoint >= CheckpointInterval)
-            {
-                pending = await CheckpointAsync(
-                        writer,
-                        start,
-                        pending,
-                        total,
-                        state,
-                        progress,
-                        cancellationToken,
-                        flushEvenIfEmpty: false)
-                    .ConfigureAwait(false);
-                lastCheckpoint = clock.Elapsed;
+                if (held > 0 && quota is not null)
+                {
+                    quota.Release(held);
+                }
             }
         }
 
@@ -227,6 +294,12 @@ public sealed class DownloadWorker
                 cancellationToken,
                 flushEvenIfEmpty: true)
             .ConfigureAwait(false);
+
+        if (state.StoppedForQuota && total is long rangeLength && state.Received >= rangeLength)
+        {
+            state.StoppedForQuota = false;
+            state.ResumeAt = null;
+        }
     }
 
     /// <summary>
@@ -360,5 +433,74 @@ public sealed class DownloadWorker
         public long FlushedEnd { get; set; }
 
         public Task<int>? OutstandingRead { get; set; }
+
+        public bool StoppedForQuota { get; set; }
+
+        public DateTimeOffset? ResumeAt { get; set; }
+    }
+}
+
+/// <summary>
+/// How one <see cref="DownloadWorker"/> pass ended.
+/// A quota stop does not own the job. <see cref="ToQuotaPause"/> turns it into
+/// <see cref="DownloadState.Paused"/> with <see cref="QuotaPauseReason.Quota"/>
+/// and copies <see cref="DownloadJob.Attempts"/> without increasing them.
+/// </summary>
+public readonly record struct DownloadPassResult
+{
+    /// <summary>
+    /// Stores the end of a pass.
+    /// </summary>
+    /// <exception cref="ArgumentException">
+    /// A quota stop is missing its next window, or a finished pass includes one.
+    /// </exception>
+    public DownloadPassResult(bool stoppedForQuota, DateTimeOffset? resumeAt)
+    {
+        if (stoppedForQuota && resumeAt is null)
+        {
+            throw new ArgumentException("A quota stop includes the next window start.", nameof(resumeAt));
+        }
+
+        if (!stoppedForQuota && resumeAt is not null)
+        {
+            throw new ArgumentException("A finished pass does not schedule a quota window.", nameof(resumeAt));
+        }
+
+        StoppedForQuota = stoppedForQuota;
+        ResumeAt = resumeAt;
+    }
+
+    /// <summary>A pass that finished, was cancelled, or rejected a resume. It did not stop for quota.</summary>
+    public static DownloadPassResult Completed => new(false, null);
+
+    /// <summary>True when the shared allowance reached zero before the range was finished.</summary>
+    public bool StoppedForQuota { get; }
+
+    /// <summary>When the next window opens. Null unless <see cref="StoppedForQuota"/> is true.</summary>
+    public DateTimeOffset? ResumeAt { get; }
+
+    /// <summary>
+    /// Creates a pass that stopped because the quota was exhausted.
+    /// </summary>
+    public static DownloadPassResult QuotaStop(DateTimeOffset resumeAt)
+    {
+        return new DownloadPassResult(true, resumeAt);
+    }
+
+    /// <summary>
+    /// Turns this quota stop into a pause decision.
+    /// <paramref name="job"/> and <paramref name="segments"/> are not modified.
+    /// <see cref="DownloadJob.Attempts"/> is copied, not increased.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">This pass did not stop for quota.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="job"/> or <paramref name="segments"/> is null.</exception>
+    public QuotaPause ToQuotaPause(DownloadJob job, IReadOnlyList<Segment> segments)
+    {
+        if (!StoppedForQuota || ResumeAt is not DateTimeOffset resumeAt)
+        {
+            throw new InvalidOperationException("This pass did not stop because the quota was exhausted.");
+        }
+
+        return QuotaPause.For(job, segments, resumeAt);
     }
 }

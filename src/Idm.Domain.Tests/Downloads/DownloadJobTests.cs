@@ -10,6 +10,7 @@ public class DownloadJobTests
     {
         var id = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
         var queueId = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        var categoryId = Guid.Parse("99999999-8888-7777-6666-555555555555");
         var modified = new DateTimeOffset(2026, 12, 3, 11, 0, 0, TimeSpan.Zero);
 
         var job = new DownloadJob(
@@ -23,7 +24,8 @@ public class DownloadJobTests
             queueId: queueId,
             attempts: 2,
             etag: "\"v1\"",
-            lastModified: modified);
+            lastModified: modified,
+            categoryId: categoryId);
 
         Assert.Equal(id, job.Id);
         Assert.Equal(DownloadState.Created, job.State);
@@ -33,10 +35,20 @@ public class DownloadJobTests
         Assert.Equal(100, job.TotalBytes);
         Assert.Equal(40, job.ReceivedBytes);
         Assert.Equal(queueId, job.QueueId);
+        Assert.Equal(categoryId, job.CategoryId);
         Assert.Equal(2, job.Attempts);
         Assert.Equal(DownloadProtocol.Https, job.Protocol);
         Assert.Equal("\"v1\"", job.ETag);
         Assert.Equal(modified, job.LastModified);
+
+        var uncategorized = new DownloadJob(
+            Guid.NewGuid(),
+            "https://example.com/plain.bin",
+            "plain.part",
+            "plain.bin",
+            DownloadProtocol.Http);
+        Assert.Null(uncategorized.CategoryId);
+        Assert.Null(uncategorized.QueueId);
     }
 
     [Fact]

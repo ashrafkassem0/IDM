@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
     <ProjectReference Include="..\Idm.Application\Idm.Application.csproj" />
     <ProjectReference Include="..\Idm.Engine\Idm.Engine.csproj" />
     <ProjectReference Include="..\Idm.Infrastructure\Idm.Infrastructure.csproj" />
@@ -10,6 +11,18 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <NeutralResourcesLanguage>ar</NeutralResourcesLanguage>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\Strings.ar.resx">
+      <WithCulture>false</WithCulture>
+      <LogicalName>Idm.App.Resources.Strings.ar.resources</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Resources\Strings.en.resx">
+      <WithCulture>false</WithCulture>
+      <LogicalName>Idm.App.Resources.Strings.en.resources</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
 
 </Project>

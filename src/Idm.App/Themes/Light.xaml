@@ -1,0 +1,10 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options">
+    <SolidColorBrush x:Key="Theme.Surface" Color="#FFFFFFFF" po:Freeze="True" />
+    <SolidColorBrush x:Key="Theme.Text" Color="#FF1A1A1A" po:Freeze="True" />
+    <SolidColorBrush x:Key="Theme.SegmentStart" Color="#FFFF69B4" po:Freeze="True" />
+    <SolidColorBrush x:Key="Theme.SegmentReceived" Color="#FF2F80ED" po:Freeze="True" />
+    <SolidColorBrush x:Key="Theme.SegmentRemaining" Color="#FFFFFFFF" po:Freeze="True" />
+    <SolidColorBrush x:Key="Theme.SegmentBorder" Color="#FFB0B0B0" po:Freeze="True" />
+</ResourceDictionary>

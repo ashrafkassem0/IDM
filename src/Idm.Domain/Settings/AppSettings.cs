@@ -79,9 +79,10 @@ public sealed record AppSettings
 
     /// <summary>
     /// Stores capture extensions, site and connection exceptions, an optional quota, the theme, silent mode,
-    /// the connection timeout, and the global connection limit.
+    /// the connection timeout, the global connection limit, and the optional completion and failure sounds.
     /// A null <paramref name="connectionTimeout"/> uses <see cref="DefaultConnectionTimeout"/>.
     /// A null <paramref name="globalConnectionLimit"/> uses <see cref="DefaultGlobalConnectionLimit"/>.
+    /// A null or blank sound path stores an empty path, which means that event stays silent.
     /// </summary>
     public AppSettings(
         IReadOnlyList<string> captureExtensions,
@@ -91,7 +92,9 @@ public sealed record AppSettings
         AppTheme theme,
         bool silentMode,
         TimeSpan? connectionTimeout = null,
-        int? globalConnectionLimit = null)
+        int? globalConnectionLimit = null,
+        string? completionSoundPath = null,
+        string? failureSoundPath = null)
     {
         if (!Enum.IsDefined(theme))
         {
@@ -124,6 +127,8 @@ public sealed record AppSettings
         SilentMode = silentMode;
         ConnectionTimeout = timeout;
         GlobalConnectionLimit = connectionLimit;
+        CompletionSoundPath = NormalizeSoundPath(completionSoundPath);
+        FailureSoundPath = NormalizeSoundPath(failureSoundPath);
     }
 
     /// <summary>Extensions captured from the browser.</summary>
@@ -149,4 +154,20 @@ public sealed record AppSettings
 
     /// <summary>Most connections a download may open when the host has no exception.</summary>
     public int GlobalConnectionLimit { get; }
+
+    /// <summary>
+    /// Wav file played when a download completes.
+    /// Empty until the user chooses a file, and an empty path means no sound is played.
+    /// </summary>
+    public string CompletionSoundPath { get; }
+
+    /// <summary>
+    /// Wav file played when a download fails.
+    /// Empty until the user chooses a file, and an empty path means no sound is played.
+    /// </summary>
+    public string FailureSoundPath { get; }
+
+    /// <summary>Blank paths stay empty so the event stays silent.</summary>
+    private static string NormalizeSoundPath(string? path)
+        => string.IsNullOrWhiteSpace(path) ? string.Empty : path.Trim();
 }

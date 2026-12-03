@@ -45,7 +45,8 @@ public sealed class SqliteDownloadRepositoryTests : IDisposable
             queueId: Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"),
             attempts: 3,
             etag: "\"abc\"",
-            lastModified: modified);
+            lastModified: modified,
+            categoryId: Guid.Parse("12121212-3434-5656-7878-909090909090"));
         var first = new Segment(job.Id, 0, 2_499_999_999, received: 3_000_000_000, SegmentState.Active, owner: null);
         var second = new Segment(job.Id, 2_500_000_000, 4_999_999_999, received: 1_000_000_000, SegmentState.Pending, owner: "worker-2");
 
@@ -111,9 +112,47 @@ public sealed class SqliteDownloadRepositoryTests : IDisposable
         var pausedMatch = Assert.Single(repository.ListByState(DownloadState.Paused));
         Assert.Equal(paused.Id, pausedMatch.Id);
         Assert.Null(pausedMatch.QueueId);
+        Assert.Null(pausedMatch.CategoryId);
         Assert.Null(pausedMatch.ETag);
         Assert.Null(pausedMatch.LastModified);
         Assert.Equal(1, pausedMatch.Attempts);
+    }
+
+    [Fact]
+    public void ListReturnsEveryJobOrderedById()
+    {
+        var path = DatabasePath();
+        var later = new DownloadJob(
+            Guid.Parse("22222222-2222-2222-2222-222222222222"),
+            "https://example.com/two.bin",
+            "two.part",
+            "two.bin",
+            DownloadProtocol.Https,
+            DownloadState.Paused);
+        var earlier = new DownloadJob(
+            Guid.Parse("11111111-1111-1111-1111-111111111111"),
+            "ftp://files.example/one.bin",
+            "one.part",
+            "one.bin",
+            DownloadProtocol.Ftp,
+            DownloadState.Created);
+
+        using var db = new IdmDb(path);
+        IDownloadRepository repository = new SqliteDownloadRepository(db);
+        Assert.Empty(repository.List());
+
+        repository.Add(later, []);
+        repository.Add(earlier, [new Segment(earlier.Id, 0, 9)]);
+
+        var jobs = repository.List();
+
+        Assert.Equal(2, jobs.Count);
+        Assert.Equal(earlier.Id, jobs[0].Id);
+        Assert.Equal(DownloadState.Created, jobs[0].State);
+        Assert.Equal(DownloadProtocol.Ftp, jobs[0].Protocol);
+        Assert.Equal(later.Id, jobs[1].Id);
+        Assert.Equal(DownloadState.Paused, jobs[1].State);
+        Assert.Equal(DownloadProtocol.Https, jobs[1].Protocol);
     }
 
     [Fact]
@@ -152,6 +191,7 @@ public sealed class SqliteDownloadRepositoryTests : IDisposable
             job.Attempts = 4;
             job.ETag = null;
             job.LastModified = null;
+            job.CategoryId = Guid.Parse("12121212-3434-5656-7878-909090909090");
             var replacement = new Segment(job.Id, 0, 79, received: 25, state: SegmentState.Active, owner: "worker-b");
             repository.Update(job, [replacement]);
         }
@@ -276,7 +316,75 @@ public sealed class SqliteDownloadRepositoryTests : IDisposable
         }
     }
 
+    [Fact]
+    public void CategoryIsStoredAndDownloadsSchemaHasNoIconColumn()
+    {
+        var path = DatabasePath();
+        var categoryId = Guid.Parse("13131313-1313-1313-1313-131313131313");
+        var job = new DownloadJob(
+            Guid.Parse("14141414-1414-1414-1414-141414141414"),
+            "https://example.com/categorized.bin",
+            "categorized.part",
+            "categorized.bin",
+            DownloadProtocol.Https,
+            categoryId: categoryId);
+
+        using var db = new IdmDb(path);
+        using (var command = db.Connection.CreateCommand())
+        {
+            command.CommandText = "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'Downloads';";
+            var sql = Assert.IsType<string>(command.ExecuteScalar());
+            Assert.Contains("CategoryId", sql, StringComparison.Ordinal);
+            Assert.DoesNotContain("icon", sql, StringComparison.OrdinalIgnoreCase);
+        }
+
+        using (var command = db.Connection.CreateCommand())
+        {
+            command.CommandText = "SELECT Version FROM SchemaVersion;";
+            Assert.Equal(1L, Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture));
+        }
+
+        IDownloadRepository repository = new SqliteDownloadRepository(db);
+        repository.Add(job, []);
+
+        var columns = ReadDownloadColumns(db);
+        Assert.Contains("CategoryId", columns);
+        Assert.DoesNotContain(columns, name => name.Contains("icon", StringComparison.OrdinalIgnoreCase));
+
+        using (var icon = db.Connection.CreateCommand())
+        {
+            icon.CommandText = "SELECT Icon FROM Downloads LIMIT 1;";
+            var missing = Assert.Throws<SqliteException>(() => icon.ExecuteScalar());
+            Assert.Contains("Icon", missing.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var stored = repository.GetById(job.Id);
+        Assert.NotNull(stored);
+        Assert.Equal(categoryId, stored.Value.Job.CategoryId);
+        Assert.Null(stored.Value.Job.QueueId);
+
+        job.CategoryId = null;
+        repository.Update(job, []);
+        var cleared = repository.GetById(job.Id);
+        Assert.NotNull(cleared);
+        Assert.Null(cleared.Value.Job.CategoryId);
+    }
+
     private string DatabasePath() => Path.Combine(_directory, "idm.sqlite");
+
+    private static List<string> ReadDownloadColumns(IdmDb db)
+    {
+        using var command = db.Connection.CreateCommand();
+        command.CommandText = "SELECT name FROM pragma_table_info('Downloads') ORDER BY cid;";
+        using var reader = command.ExecuteReader();
+        var names = new List<string>();
+        while (reader.Read())
+        {
+            names.Add(reader.GetString(0));
+        }
+
+        return names;
+    }
 
     private static void InstallSentinelTrigger(IdmDb db)
     {
@@ -335,6 +443,7 @@ public sealed class SqliteDownloadRepositoryTests : IDisposable
         Assert.Equal(expected.TotalBytes, actual.TotalBytes);
         Assert.Equal(expected.ReceivedBytes, actual.ReceivedBytes);
         Assert.Equal(expected.QueueId, actual.QueueId);
+        Assert.Equal(expected.CategoryId, actual.CategoryId);
         Assert.Equal(expected.Attempts, actual.Attempts);
         Assert.Equal(expected.Protocol, actual.Protocol);
         Assert.Equal(expected.ETag, actual.ETag);

@@ -138,5 +138,10 @@ public class DownloadCheckpointTests
 
         public IReadOnlyList<DownloadJob> ListByState(DownloadState state)
             => throw new NotSupportedException();
+
+        public IReadOnlyList<DownloadJob> List()
+            => throw new NotSupportedException();
+
+        public void Remove(Guid id) => throw new NotSupportedException();
     }
 }

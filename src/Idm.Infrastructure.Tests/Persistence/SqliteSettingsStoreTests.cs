@@ -42,7 +42,9 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             AppTheme.Dark,
             silentMode: true,
             TimeSpan.FromSeconds(45),
-            globalConnectionLimit: 3);
+            globalConnectionLimit: 3,
+            completionSoundPath: @"C:\Windows\Media\tada.wav",
+            failureSoundPath: @"C:\Windows\Media\chord.wav");
 
         using (var db = new IdmDb(path))
         {
@@ -63,12 +65,16 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             Assert.Equal(settings.SilentMode, loaded.SilentMode);
             Assert.Equal(settings.ConnectionTimeout, loaded.ConnectionTimeout);
             Assert.Equal(settings.GlobalConnectionLimit, loaded.GlobalConnectionLimit);
+            Assert.Equal(settings.CompletionSoundPath, loaded.CompletionSoundPath);
+            Assert.Equal(settings.FailureSoundPath, loaded.FailureSoundPath);
 
             Assert.Equal(
                 [
                     SettingsKeys.CaptureExtensions,
+                    SettingsKeys.CompletionSound,
                     SettingsKeys.ConnectionExceptions,
                     SettingsKeys.ConnectionTimeout,
+                    SettingsKeys.FailureSound,
                     SettingsKeys.GlobalConnectionLimit,
                     SettingsKeys.Quota,
                     SettingsKeys.SilentMode,
@@ -115,6 +121,8 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             Assert.Empty(loaded.ConnectionExceptions);
             Assert.Equal(AppSettings.DefaultConnectionTimeout, loaded.ConnectionTimeout);
             Assert.Equal(AppSettings.DefaultGlobalConnectionLimit, loaded.GlobalConnectionLimit);
+            Assert.Equal(string.Empty, loaded.CompletionSoundPath);
+            Assert.Equal(string.Empty, loaded.FailureSoundPath);
 
             Assert.Equal(themeJson, ReadValue(db, SettingsKeys.Theme));
             Assert.Equal(corruptQuota, ReadValue(db, SettingsKeys.Quota));
@@ -147,8 +155,38 @@ public sealed class SqliteSettingsStoreTests : IDisposable
 
             Assert.Empty(loaded.ConnectionExceptions);
             Assert.Equal(AppTheme.Light, loaded.Theme);
+            Assert.Equal(string.Empty, loaded.CompletionSoundPath);
+            Assert.Equal(string.Empty, loaded.FailureSoundPath);
             Assert.Equal(themeJson, ReadValue(db, SettingsKeys.Theme));
             Assert.Equal(exceptionsJson, ReadValue(db, SettingsKeys.ConnectionExceptions));
+        }
+    }
+
+    [Fact]
+    public void CorruptSoundPathsStayEmptyAndLeaveTheme()
+    {
+        var path = DatabasePath();
+        const string themeJson = "\"Dark\"";
+        const string completionJson = "{";
+        const string failureJson = "12";
+
+        using (var db = new IdmDb(path))
+        {
+            InsertValue(db, SettingsKeys.Theme, themeJson);
+            InsertValue(db, SettingsKeys.CompletionSound, completionJson);
+            InsertValue(db, SettingsKeys.FailureSound, failureJson);
+        }
+
+        using (var db = new IdmDb(path))
+        {
+            var loaded = new SqliteSettingsStore(db).Load();
+
+            Assert.Equal(string.Empty, loaded.CompletionSoundPath);
+            Assert.Equal(string.Empty, loaded.FailureSoundPath);
+            Assert.Equal(AppTheme.Dark, loaded.Theme);
+            Assert.Equal(themeJson, ReadValue(db, SettingsKeys.Theme));
+            Assert.Equal(completionJson, ReadValue(db, SettingsKeys.CompletionSound));
+            Assert.Equal(failureJson, ReadValue(db, SettingsKeys.FailureSound));
         }
     }
 

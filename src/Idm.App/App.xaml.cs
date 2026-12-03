@@ -1,4 +1,9 @@
-﻿using System.Windows;
+﻿using System.IO;
+using System.Windows;
+using Idm.App.Resources;
+using Idm.App.Themes;
+using Idm.Application.Settings;
+using Idm.Infrastructure.Persistence;
 using Idm.Infrastructure.SingleInstance;
 
 namespace Idm.App;
@@ -10,6 +15,12 @@ namespace Idm.App;
 public partial class App : System.Windows.Application
 {
     private InstanceStartup? _startup;
+
+    /// <summary>Creates the application and selects Arabic as the UI language.</summary>
+    public App()
+    {
+        UiText.UseArabic();
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -41,7 +52,11 @@ public partial class App : System.Windows.Application
         catch (Exception exception)
         {
             Environment.ExitCode = 2;
-            MessageBox.Show(exception.Message, "IDM", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(
+                UiText.ForException(exception),
+                UiText.Get("App.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
             Shutdown(2);
         }
     }
@@ -52,7 +67,11 @@ public partial class App : System.Windows.Application
         {
             if (!string.IsNullOrWhiteSpace(decision.Message))
             {
-                MessageBox.Show(decision.Message, "IDM", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(
+                    decision.Message,
+                    UiText.Get("App.Title"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
             }
 
             Environment.ExitCode = exitCode;
@@ -60,10 +79,24 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        ApplySavedTheme();
         var window = new MainWindow();
         MainWindow = window;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         window.Show();
+    }
+
+    private void ApplySavedTheme()
+    {
+        using var database = new IdmDb(SettingsDatabasePath());
+        ISettingsStore store = new SqliteSettingsStore(database);
+        ThemeService.ApplyAtStartup(Current.Resources, store);
+    }
+
+    private static string SettingsDatabasePath()
+    {
+        var folder = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(folder, "IDM", "idm.sqlite");
     }
 
     private void DisposeStartup()
