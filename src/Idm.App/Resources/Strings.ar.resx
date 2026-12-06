@@ -15,6 +15,8 @@
   <data name="Dialog.Description" xml:space="preserve"><value>الوصف</value></data>
   <data name="Dialog.Category" xml:space="preserve"><value>التصنيف</value></data>
   <data name="Dialog.Folder" xml:space="preserve"><value>المجلد</value></data>
+  <data name="Dialog.Archive" xml:space="preserve"><value>الأرشيف</value></data>
+  <data name="Dialog.ArchiveUnavailable" xml:space="preserve"><value>المعاينة غير متاحة</value></data>
   <data name="Dialog.Queue" xml:space="preserve"><value>الطابور</value></data>
   <data name="Dialog.Start" xml:space="preserve"><value>بدء</value></data>
   <data name="Dialog.DownloadLater" xml:space="preserve"><value>تحميل لاحقاً</value></data>
@@ -53,4 +55,8 @@
   <data name="Address.Invalid" xml:space="preserve"><value>العنوان ليس رابطاً مطلقاً صالحاً.</value></data>
   <data name="Address.SchemeNotAllowed" xml:space="preserve"><value>بروتوكول العنوان غير مقبول للتحميل.</value></data>
   <data name="Address.Rejected" xml:space="preserve"><value>العنوان مرفوض.</value></data>
+  <data name="Menu.Tasks" xml:space="preserve"><value>المهام</value></data>
+  <data name="Menu.ShowDropTarget" xml:space="preserve"><value>إظهار هدف الإفلات</value></data>
+  <data name="DropTarget.Title" xml:space="preserve"><value>هدف الإفلات</value></data>
+  <data name="DropTarget.Hint" xml:space="preserve"><value>أفلت الرابط هنا</value></data>
 </root>

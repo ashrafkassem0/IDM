@@ -12,9 +12,17 @@
         Language="ar"
         FlowDirection="RightToLeft"
         Height="450" Width="800"
+        AllowDrop="True"
+        DragOver="OnDragOver"
+        Drop="OnDrop"
         Background="{DynamicResource Theme.Surface}"
         Foreground="{DynamicResource Theme.Text}">
     <DockPanel>
+        <Menu DockPanel.Dock="Top">
+            <MenuItem Header="{loc:Text Key=Menu.Tasks}">
+                <MenuItem Header="{loc:Text Key=Menu.ShowDropTarget}" Click="OnShowDropTarget" />
+            </MenuItem>
+        </Menu>
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8">
             <Button Content="{loc:Text Key=Main.Add}" Click="OnAddUrl" Margin="0,0,8,0" Padding="12,4" />
             <Button Content="{loc:Text Key=Main.Start}" Command="{Binding Commands.Start}" Margin="0,0,8,0" Padding="12,4" />

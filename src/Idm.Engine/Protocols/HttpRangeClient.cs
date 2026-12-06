@@ -115,7 +115,107 @@ public sealed class HttpRangeClient : IProtocolClient, IDisposable
             }
 
             var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            var result = new ProtocolReadResult(stream, (int)status, response);
+            var contentRange = response.Content.Headers.ContentRange;
+            var result = new ProtocolReadResult(
+                stream,
+                (int)status,
+                response,
+                contentRange?.From,
+                contentRange?.Length);
+            owned = true;
+            return result;
+        }
+        finally
+        {
+            if (!owned)
+            {
+                response.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Requests the last <paramref name="maximumBytes"/> of <paramref name="address"/>
+    /// with <c>Range: bytes=-maximumBytes</c>.
+    /// A shorter file comes back whole. A 200 response larger than <paramref name="maximumBytes"/>
+    /// is rejected and its body is not returned, so the caller does not download the file.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maximumBytes"/> is not greater than zero.</exception>
+    public async Task<ProtocolReadResult> ReadTailAsync(
+        Uri address,
+        int maximumBytes,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+
+        if (!address.IsAbsoluteUri)
+        {
+            throw new ArgumentException("The address must be absolute.", nameof(address));
+        }
+
+        if (!IsHttp(address))
+        {
+            throw new ArgumentException("HttpRangeClient only reads http and https addresses.", nameof(address));
+        }
+
+        if (string.IsNullOrEmpty(address.Host))
+        {
+            throw new ArgumentException("The address host is empty.", nameof(address));
+        }
+
+        if (maximumBytes <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(maximumBytes),
+                maximumBytes,
+                "The tail length must be greater than zero.");
+        }
+
+        var range = new RangeHeaderValue();
+        range.Ranges.Add(new RangeItemHeaderValue(null, maximumBytes));
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, address);
+        request.Version = HttpVersion.Version11;
+        request.VersionPolicy = HttpVersionPolicy.RequestVersionOrLower;
+        request.Headers.ConnectionClose = false;
+        request.Headers.Range = range;
+
+        var response = await _client
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
+        var owned = false;
+        try
+        {
+            var status = response.StatusCode;
+            long? rangeStart;
+            long? totalLength;
+            if (status == HttpStatusCode.PartialContent)
+            {
+                var contentRange = response.Content.Headers.ContentRange;
+                rangeStart = contentRange?.From;
+                totalLength = contentRange?.Length;
+            }
+            else if (status == HttpStatusCode.OK)
+            {
+                var length = response.Content.Headers.ContentLength;
+                if (length is long size && size > maximumBytes)
+                {
+                    throw new InvalidOperationException(
+                        "The server returned the whole file instead of a tail range.");
+                }
+
+                rangeStart = 0;
+                totalLength = length;
+            }
+            else
+            {
+                throw new InvalidOperationException(
+                    $"The server returned HTTP {(int)status} for a tail read. Expected 206 Partial Content.");
+            }
+
+            var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            var result = new ProtocolReadResult(stream, (int)status, response, rangeStart, totalLength);
             owned = true;
             return result;
         }

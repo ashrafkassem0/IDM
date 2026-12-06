@@ -15,6 +15,8 @@
   <data name="Dialog.Description" xml:space="preserve"><value>Description</value></data>
   <data name="Dialog.Category" xml:space="preserve"><value>Category</value></data>
   <data name="Dialog.Folder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Dialog.Archive" xml:space="preserve"><value>Archive</value></data>
+  <data name="Dialog.ArchiveUnavailable" xml:space="preserve"><value>Preview is unavailable</value></data>
   <data name="Dialog.Queue" xml:space="preserve"><value>Queue</value></data>
   <data name="Dialog.Start" xml:space="preserve"><value>Start</value></data>
   <data name="Dialog.DownloadLater" xml:space="preserve"><value>Download later</value></data>
@@ -53,5 +55,9 @@
   <data name="Address.Invalid" xml:space="preserve"><value>The address is not a valid absolute URL.</value></data>
   <data name="Address.SchemeNotAllowed" xml:space="preserve"><value>The address scheme is not an accepted download scheme.</value></data>
   <data name="Address.Rejected" xml:space="preserve"><value>The address was rejected.</value></data>
+  <data name="Menu.Tasks" xml:space="preserve"><value>Tasks</value></data>
+  <data name="Menu.ShowDropTarget" xml:space="preserve"><value>Show drop target</value></data>
+  <data name="DropTarget.Title" xml:space="preserve"><value>Drop target</value></data>
+  <data name="DropTarget.Hint" xml:space="preserve"><value>Drop a link here</value></data>
   <data name="Fallback.EnglishOnly" xml:space="preserve"><value>Fixed English message</value><comment>Arabic omits this key so the UI can fall back to English.</comment></data>
 </root>

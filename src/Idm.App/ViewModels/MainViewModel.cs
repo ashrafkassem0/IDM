@@ -7,6 +7,7 @@ using Idm.Application.Downloads;
 using Idm.Application.Intake;
 using Idm.Domain.Categories;
 using Idm.Domain.Downloads;
+using Idm.Domain.Intake;
 using Idm.Domain.Queues;
 
 namespace Idm.App.ViewModels;
@@ -57,7 +58,7 @@ public sealed class MainViewModel : ObservableObject
         Commands = new DownloadCommands(_coordinator, _silentMode);
         Commands.JobChanged += OnJobChanged;
         Commands.JobRemoved += OnJobRemoved;
-        Commands.RecordSaveTarget = RecordSuggestedCategoryFolder;
+        Commands.RecordSaveTarget = () => RecordSuggestedCategoryFolder(IntentSource.Manual);
 
         Jobs = new ObservableCollection<DownloadItemViewModel>();
         foreach (var job in repository.List())
@@ -149,6 +150,12 @@ public sealed class MainViewModel : ObservableObject
     public bool HasQueues => _queues.Count > 0;
 
     /// <summary>
+    /// Called for each dropped address when silent mode is off.
+    /// The owner opens the file-info dialog. A rejected line never reaches this callback.
+    /// </summary>
+    public Action<DownloadIntent>? ShowDroppedFileInfo { get; set; }
+
+    /// <summary>
     /// Builds the Add URL dialog. Confirming it checks the address.
     /// A rejected address is reported with resource keys and does not insert a row.
     /// </summary>
@@ -158,24 +165,69 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Accepts dropped text through the Add URL intake.
+    /// Each non-blank line is one <see cref="IntentSource.DragDrop"/> intent.
+    /// A blank or rejected line does not cancel the other lines.
+    /// Silent mode saves each accepted address. Otherwise <see cref="ShowDroppedFileInfo"/> is called.
+    /// </summary>
+    public DropIntakeResult AcceptDroppedText(string? text)
+    {
+        var result = DropIntake.Read(text, _silentMode, new AddDownloadHandler(_repository));
+        var dialogs = new List<DownloadIntent>();
+        foreach (var decision in result.Lines)
+        {
+            if (!decision.Succeeded || decision.Intent is null || decision.Dialogs is null)
+            {
+                continue;
+            }
+
+            if (!decision.Dialogs.ShowFileInfo)
+            {
+                CompleteSilentAdd(decision.Intent.Url, decision.Intent.Source);
+                continue;
+            }
+
+            dialogs.Add(decision.Intent);
+        }
+
+        var showFileInfo = ShowDroppedFileInfo;
+        if (showFileInfo is null)
+        {
+            return result;
+        }
+
+        foreach (var intent in dialogs)
+        {
+            showFileInfo(intent);
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Saves <paramref name="acceptedAddress"/> into the suggested category folder.
     /// Used when silent mode hides the file-info dialog. This method does not open a window.
+    /// <paramref name="source"/> is the intake origin stored on the created intent.
     /// </summary>
-    public void CompleteSilentAdd(string acceptedAddress)
+    public void CompleteSilentAdd(string acceptedAddress, IntentSource source = IntentSource.Manual)
     {
         ArgumentNullException.ThrowIfNull(acceptedAddress);
         AddAddress = acceptedAddress;
-        RecordSuggestedCategoryFolder();
+        RecordSuggestedCategoryFolder(source);
     }
 
     /// <summary>
     /// Builds the file-info dialog for <paramref name="address"/>.
     /// The dialog uses this window's categories, queues, and download store.
+    /// <paramref name="source"/> is the intake origin stored on the created intent.
+    /// <paramref name="archiveReader"/> loads ZIP names in the dialog. Null skips that preview.
     /// </summary>
     public DownloadInfoViewModel CreateDownloadInfo(
         string address,
         bool startWhileDialogIsOpen = true,
-        bool queuePickerEnabled = false)
+        bool queuePickerEnabled = false,
+        IntentSource source = IntentSource.Manual,
+        IZipRangeReader? archiveReader = null)
     {
         ArgumentNullException.ThrowIfNull(address);
         return new DownloadInfoViewModel(
@@ -185,7 +237,9 @@ public sealed class MainViewModel : ObservableObject
             _coordinator,
             _queues,
             startWhileDialogIsOpen: startWhileDialogIsOpen,
-            queuePickerEnabled: queuePickerEnabled);
+            queuePickerEnabled: queuePickerEnabled,
+            source: source,
+            archiveReader: archiveReader);
     }
 
     /// <summary>
@@ -210,7 +264,7 @@ public sealed class MainViewModel : ObservableObject
     /// When <see cref="AddAddress"/> is present, the job is kept with its final path in that folder.
     /// This method does not construct a window.
     /// </summary>
-    private void RecordSuggestedCategoryFolder()
+    private void RecordSuggestedCategoryFolder(IntentSource source)
     {
         if (!CanShowDownloadInfo)
         {
@@ -220,7 +274,8 @@ public sealed class MainViewModel : ObservableObject
         var info = CreateDownloadInfo(
             _addAddress,
             startWhileDialogIsOpen: false,
-            queuePickerEnabled: HasQueues);
+            queuePickerEnabled: HasQueues,
+            source: source);
         SaveTargetFolder = info.SuggestedFolder;
         if (string.IsNullOrWhiteSpace(_addAddress))
         {

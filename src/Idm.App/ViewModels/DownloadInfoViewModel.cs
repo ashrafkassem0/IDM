@@ -1,6 +1,8 @@
 using System.IO;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Idm.App.Resources;
 using Idm.Application.Downloads;
 using Idm.Application.Intake;
 using Idm.Domain.Categories;
@@ -17,7 +19,9 @@ namespace Idm.App.ViewModels;
 /// When <see cref="StartWhileDialogIsOpen"/> is set, opening the dialog starts the job.
 /// Cancel stops that transfer and deletes the temporary job. The finished file stays on disk.
 /// The job row is created by <see cref="AddDownloadHandler"/>. A rejected address does not insert a row.
-/// This type does not open a connection and does not write SQLite itself.
+/// Archive names are loaded through <see cref="IZipRangeReader"/> off this thread.
+/// A failed preview shows that it is unavailable and does not reject the download.
+/// This type does not open a socket and does not write SQLite itself.
 /// </summary>
 public sealed class DownloadInfoViewModel : ObservableObject
 {
@@ -33,6 +37,12 @@ public sealed class DownloadInfoViewModel : ObservableObject
     private string _suggestedFolder;
     private Category? _selectedCategory;
     private DownloadQueue? _selectedQueue;
+    private readonly IntentSource _source;
+    private readonly IZipRangeReader? _archiveReader;
+    private Dispatcher? _ui;
+    private int _previewGeneration;
+    private bool _showArchivePreview;
+    private string _archiveEntries = "";
     private bool _queuePickerEnabled;
     private bool _categoryChosen;
     private bool _fileNameEdited;
@@ -44,6 +54,8 @@ public sealed class DownloadInfoViewModel : ObservableObject
     /// Prepares the dialog for <paramref name="address"/>.
     /// <paramref name="startWhileDialogIsOpen"/> starts the transfer when the dialog opens.
     /// <paramref name="queuePickerEnabled"/> stores <see cref="SelectedQueue"/> when the user downloads later.
+    /// <paramref name="source"/> is stored on the intent that creates the job. Add URL uses manual.
+    /// <paramref name="archiveReader"/> loads ZIP names when the dialog opens. Null skips that preview.
     /// </summary>
     public DownloadInfoViewModel(
         string address,
@@ -54,7 +66,9 @@ public sealed class DownloadInfoViewModel : ObservableObject
         string? suggestedFileName = null,
         string? description = null,
         bool startWhileDialogIsOpen = true,
-        bool queuePickerEnabled = false)
+        bool queuePickerEnabled = false,
+        IntentSource source = IntentSource.Manual,
+        IZipRangeReader? archiveReader = null)
     {
         ArgumentNullException.ThrowIfNull(address);
         ArgumentNullException.ThrowIfNull(categories);
@@ -66,6 +80,8 @@ public sealed class DownloadInfoViewModel : ObservableObject
         _repository = repository;
         _coordinator = coordinator;
         _handler = new AddDownloadHandler(repository);
+        _source = source;
+        _archiveReader = archiveReader;
         _address = address;
         _description = description ?? "";
         _fileNameWasSupplied = !string.IsNullOrWhiteSpace(suggestedFileName);
@@ -214,6 +230,23 @@ public sealed class DownloadInfoViewModel : ObservableObject
     /// <summary>True after Start or Download later kept the job. Cancel leaves this false.</summary>
     public bool JobKept { get; private set; }
 
+    /// <summary>True when this dialog is showing ZIP entry names or an unavailable preview.</summary>
+    public bool ShowArchivePreview
+    {
+        get => _showArchivePreview;
+        private set => SetProperty(ref _showArchivePreview, value);
+    }
+
+    /// <summary>
+    /// Entry names, one per line, or the unavailable preview text.
+    /// Empty until a ZIP preview finishes, and empty when <see cref="ShowArchivePreview"/> is false.
+    /// </summary>
+    public string ArchiveEntries
+    {
+        get => _archiveEntries;
+        private set => SetProperty(ref _archiveEntries, value);
+    }
+
     /// <summary>Starts the download and closes the dialog.</summary>
     public IRelayCommand StartCommand { get; }
 
@@ -256,6 +289,7 @@ public sealed class DownloadInfoViewModel : ObservableObject
         }
 
         _opened = true;
+        _ui ??= Dispatcher.FromThread(Thread.CurrentThread);
         if (!_categoryChosen)
         {
             ApplyMatch();
@@ -271,6 +305,8 @@ public sealed class DownloadInfoViewModel : ObservableObject
         {
             _coordinator.StartJob(_job);
         }
+
+        RequestArchivePreview();
     }
 
     /// <summary>
@@ -385,6 +421,104 @@ public sealed class DownloadInfoViewModel : ObservableObject
         }
     }
 
+    private void RequestArchivePreview()
+    {
+        var generation = Interlocked.Increment(ref _previewGeneration);
+        if (_archiveReader is null || !ShouldPreviewArchive())
+        {
+            ShowArchivePreview = false;
+            ArchiveEntries = "";
+            return;
+        }
+
+        ShowArchivePreview = true;
+        ArchiveEntries = "";
+        var reader = _archiveReader;
+        var address = _address;
+        _ = Task.Run(() => LoadArchivePreviewAsync(address, reader, generation));
+    }
+
+    private async Task LoadArchivePreviewAsync(string address, IZipRangeReader reader, int generation)
+    {
+        string text;
+        try
+        {
+            if (!Uri.TryCreate(address.Trim(), UriKind.Absolute, out var uri))
+            {
+                text = UnavailablePreview();
+            }
+            else
+            {
+                var result = await ZipPreview.ReadAsync(uri, reader, CancellationToken.None).ConfigureAwait(false);
+                text = result.Available
+                    ? string.Join(Environment.NewLine, result.EntryNames)
+                    : UnavailablePreview();
+            }
+        }
+        catch (Exception)
+        {
+            text = UnavailablePreview();
+        }
+
+        await PublishArchiveEntriesAsync(generation, text).ConfigureAwait(false);
+    }
+
+    private async Task PublishArchiveEntriesAsync(int generation, string text)
+    {
+        if (generation != Volatile.Read(ref _previewGeneration))
+        {
+            return;
+        }
+
+        void Apply()
+        {
+            if (generation != Volatile.Read(ref _previewGeneration))
+            {
+                return;
+            }
+
+            ArchiveEntries = text;
+        }
+
+        if (_ui is null || _ui.CheckAccess())
+        {
+            Apply();
+            return;
+        }
+
+        try
+        {
+            await _ui.InvokeAsync(Apply);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or TaskCanceledException)
+        {
+            // The dialog dispatcher shut down before the preview finished.
+        }
+    }
+
+    private bool ShouldPreviewArchive()
+    {
+        return LooksLikeZip(_address) || LooksLikeZip(_fileName);
+    }
+
+    private static bool LooksLikeZip(string value)
+    {
+        var text = value.Trim();
+        var end = text.Length;
+        for (var index = 0; index < text.Length; index++)
+        {
+            if (text[index] is '?' or '#')
+            {
+                end = index;
+                break;
+            }
+        }
+
+        return end > 0 && text[..end].EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string UnavailablePreview() => UiText.Get("Dialog.ArchiveUnavailable");
+
     private void EnsureJob()
     {
         if (_job is not null)
@@ -402,7 +536,7 @@ public sealed class DownloadInfoViewModel : ObservableObject
         var fileName = ResolveFileName();
         var finalPath = Path.Combine(folder, fileName);
         var created = _handler.Create(
-            new DownloadIntent(_address, IntentSource.Manual),
+            new DownloadIntent(_address, _source),
             new DownloadTarget(finalPath, category.Id));
         if (!created.Succeeded || created.Job is null)
         {

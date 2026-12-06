@@ -12,13 +12,22 @@ public sealed class ProtocolReadResult : IDisposable, IAsyncDisposable
     /// <summary>
     /// Wraps a response body. <paramref name="owner"/> is disposed with this result
     /// and is what returns the connection to the pool.
+    /// <paramref name="rangeStart"/> is the first byte of this body in the remote file when the response said so.
+    /// <paramref name="totalLength"/> is the full remote length when the response said so.
     /// </summary>
-    internal ProtocolReadResult(Stream content, int statusCode, IDisposable owner)
+    internal ProtocolReadResult(
+        Stream content,
+        int statusCode,
+        IDisposable owner,
+        long? rangeStart = null,
+        long? totalLength = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(owner);
         Content = content;
         StatusCode = statusCode;
+        RangeStart = rangeStart;
+        TotalLength = totalLength;
         _owner = owner;
     }
 
@@ -30,6 +39,12 @@ public sealed class ProtocolReadResult : IDisposable, IAsyncDisposable
     /// HTTP reports the response status code. A later FTP implementation can report its reply code.
     /// </summary>
     public int StatusCode { get; }
+
+    /// <summary>First byte of <see cref="Content"/> in the remote file, when the response included it.</summary>
+    public long? RangeStart { get; }
+
+    /// <summary>Full remote length, when the response included it.</summary>
+    public long? TotalLength { get; }
 
     /// <summary>Releases the response stream and the connection that produced it.</summary>
     public void Dispose()
