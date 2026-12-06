@@ -74,6 +74,10 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             Assert.Equal("Shift", loaded.ForceCaptureKey);
             Assert.Equal("Meta", loaded.PreventCaptureKey);
             Assert.Empty(loaded.UserTemplates);
+            Assert.Empty(loaded.ProxyBypass);
+            Assert.Equal(string.Empty, loaded.ProxyScript);
+            Assert.Equal(string.Empty, loaded.SystemProxy);
+            Assert.Empty(loaded.SchemeProxies);
 
             Assert.Equal(
                 [
@@ -85,9 +89,13 @@ public sealed class SqliteSettingsStoreTests : IDisposable
                     SettingsKeys.ForceCaptureKey,
                     SettingsKeys.GlobalConnectionLimit,
                     SettingsKeys.PreventCaptureKey,
+                    SettingsKeys.ProxyBypass,
+                    SettingsKeys.ProxyScript,
                     SettingsKeys.Quota,
+                    SettingsKeys.SchemeProxies,
                     SettingsKeys.SilentMode,
                     SettingsKeys.SitesNoAutoStart,
+                    SettingsKeys.SystemProxy,
                     SettingsKeys.Theme,
                     SettingsKeys.UserProjectTemplates,
                 ],
@@ -136,6 +144,10 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             Assert.Equal(AppSettings.DefaultForceCaptureKey, loaded.ForceCaptureKey);
             Assert.Equal(AppSettings.DefaultPreventCaptureKey, loaded.PreventCaptureKey);
             Assert.Empty(loaded.UserTemplates);
+            Assert.Empty(loaded.ProxyBypass);
+            Assert.Equal(string.Empty, loaded.ProxyScript);
+            Assert.Equal(string.Empty, loaded.SystemProxy);
+            Assert.Empty(loaded.SchemeProxies);
 
             Assert.Equal(themeJson, ReadValue(db, SettingsKeys.Theme));
             Assert.Equal(corruptQuota, ReadValue(db, SettingsKeys.Quota));
@@ -172,6 +184,89 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             Assert.Equal(string.Empty, loaded.FailureSoundPath);
             Assert.Equal(themeJson, ReadValue(db, SettingsKeys.Theme));
             Assert.Equal(exceptionsJson, ReadValue(db, SettingsKeys.ConnectionExceptions));
+        }
+    }
+
+    [Fact]
+    public void SaveProxySettingsThenReopenReturnsThem()
+    {
+        var path = DatabasePath();
+        var settings = new AppSettings(
+            [],
+            [],
+            [],
+            quota: null,
+            AppTheme.Light,
+            silentMode: false,
+            proxyBypass: ["localhost", "*.example.com"],
+            proxyScript: "http://127.0.0.1/proxy.pac",
+            systemProxy: "http=127.0.0.1:8080;https=127.0.0.1:8080",
+            schemeProxies:
+            [
+                new SchemeProxy("https", "127.0.0.1:8443"),
+                new SchemeProxy("ftp", "10.0.0.2:21"),
+            ]);
+
+        using (var db = new IdmDb(path))
+        {
+            ISettingsStore store = new SqliteSettingsStore(db);
+            store.Save(settings);
+        }
+
+        using (var db = new IdmDb(path))
+        {
+            var loaded = new SqliteSettingsStore(db).Load();
+
+            Assert.Equal(["localhost", "*.example.com"], loaded.ProxyBypass);
+            Assert.Equal("http://127.0.0.1/proxy.pac", loaded.ProxyScript);
+            Assert.Equal("http=127.0.0.1:8080;https=127.0.0.1:8080", loaded.SystemProxy);
+            Assert.Equal(settings.SchemeProxies, loaded.SchemeProxies);
+            Assert.Equal(AppTheme.Light, loaded.Theme);
+
+            using var proxies = JsonDocument.Parse(ReadValue(db, SettingsKeys.SchemeProxies));
+            Assert.Equal(JsonValueKind.Array, proxies.RootElement.ValueKind);
+            Assert.Equal("https", proxies.RootElement[0].GetProperty("scheme").GetString());
+            Assert.Equal("127.0.0.1:8443", proxies.RootElement[0].GetProperty("address").GetString());
+            Assert.Equal("ftp", proxies.RootElement[1].GetProperty("scheme").GetString());
+
+            using var system = JsonDocument.Parse(ReadValue(db, SettingsKeys.SystemProxy));
+            Assert.Equal("http=127.0.0.1:8080;https=127.0.0.1:8080", system.RootElement.GetString());
+        }
+    }
+
+    [Fact]
+    public void CorruptProxyValuesStayEmptyAndLeaveTheme()
+    {
+        var path = DatabasePath();
+        const string themeJson = "\"Dark\"";
+        const string bypassJson = "{";
+        const string scriptJson = "12";
+        const string systemJson = "{";
+        const string schemesJson = "[{\"scheme\":\" \",\"address\":\"127.0.0.1:80\"}]";
+
+        using (var db = new IdmDb(path))
+        {
+            InsertValue(db, SettingsKeys.Theme, themeJson);
+            InsertValue(db, SettingsKeys.ProxyBypass, bypassJson);
+            InsertValue(db, SettingsKeys.ProxyScript, scriptJson);
+            InsertValue(db, SettingsKeys.SystemProxy, systemJson);
+            InsertValue(db, SettingsKeys.SchemeProxies, schemesJson);
+        }
+
+        using (var db = new IdmDb(path))
+        {
+            var loaded = new SqliteSettingsStore(db).Load();
+
+            Assert.Empty(loaded.ProxyBypass);
+            Assert.Equal(string.Empty, loaded.ProxyScript);
+            Assert.Equal(string.Empty, loaded.SystemProxy);
+            Assert.Empty(loaded.SchemeProxies);
+            Assert.Equal(AppTheme.Dark, loaded.Theme);
+            Assert.Equal(themeJson, ReadValue(db, SettingsKeys.Theme));
+            Assert.Equal(bypassJson, ReadValue(db, SettingsKeys.ProxyBypass));
+            Assert.Equal(scriptJson, ReadValue(db, SettingsKeys.ProxyScript));
+            Assert.Equal(systemJson, ReadValue(db, SettingsKeys.SystemProxy));
+            Assert.Equal(schemesJson, ReadValue(db, SettingsKeys.SchemeProxies));
         }
     }
 

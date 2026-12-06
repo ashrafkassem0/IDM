@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using Idm.Application.Downloads;
 using Idm.Domain.Downloads;
+using Idm.Domain.Secrets;
 using Microsoft.Data.Sqlite;
 
 namespace Idm.Infrastructure.Persistence;
@@ -11,7 +12,7 @@ namespace Idm.Infrastructure.Persistence;
 /// Add and Update each run in one transaction: the job row is written, then segment rows are replaced.
 /// An exception before commit rolls the transaction back, so a failed write does not leave
 /// a segment without its job or a partial segment replacement.
-/// Cookies are not stored.
+/// Cookies are not stored. <c>SecretRefId</c> is a vault identifier. The password text is not stored.
 /// </summary>
 public sealed class SqliteDownloadRepository : IDownloadRepository
 {
@@ -24,6 +25,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
     {
         ArgumentNullException.ThrowIfNull(database);
         _database = database;
+        EnsureSecretRefColumn();
     }
 
     /// <inheritdoc />
@@ -72,7 +74,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
         command.CommandText =
             """
             SELECT Id, State, Url, TempPath, FinalPath, TotalBytes, ReceivedBytes,
-                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId
+                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId, SecretRefId
             FROM Downloads
             WHERE State = $state
             ORDER BY Id;
@@ -88,7 +90,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
         command.CommandText =
             """
             SELECT Id, State, Url, TempPath, FinalPath, TotalBytes, ReceivedBytes,
-                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId
+                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId, SecretRefId
             FROM Downloads
             ORDER BY Id;
             """;
@@ -125,10 +127,10 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
             """
             INSERT INTO Downloads (
                 Id, State, Url, TempPath, FinalPath, TotalBytes, ReceivedBytes,
-                QueueId, Attempts, Protocol, ETag, LastModified, CategoryId)
+                QueueId, Attempts, Protocol, ETag, LastModified, CategoryId, SecretRefId)
             VALUES (
                 $id, $state, $url, $tempPath, $finalPath, $totalBytes, $receivedBytes,
-                $queueId, $attempts, $protocol, $etag, $lastModified, $categoryId);
+                $queueId, $attempts, $protocol, $etag, $lastModified, $categoryId, $secretRefId);
             """;
         BindJob(command, job);
         command.ExecuteNonQuery();
@@ -151,7 +153,8 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
                 Protocol = $protocol,
                 ETag = $etag,
                 LastModified = $lastModified,
-                CategoryId = $categoryId
+                CategoryId = $categoryId,
+                SecretRefId = $secretRefId
             WHERE Id = $id;
             """;
         BindJob(command, job);
@@ -195,7 +198,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
         command.CommandText =
             """
             SELECT Id, State, Url, TempPath, FinalPath, TotalBytes, ReceivedBytes,
-                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId
+                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId, SecretRefId
             FROM Downloads
             WHERE Id = $id;
             """;
@@ -252,6 +255,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
         AddText(command, "$etag", job.ETag);
         AddText(command, "$lastModified", FormatTimestamp(job.LastModified));
         AddText(command, "$categoryId", job.CategoryId is Guid categoryId ? FormatGuid(categoryId) : null);
+        AddText(command, "$secretRefId", job.SecretRefId);
     }
 
     private static DownloadJob ReadJob(SqliteDataReader reader)
@@ -269,7 +273,8 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
             attempts: reader.GetInt32(8),
             etag: ReadNullableString(reader, 10),
             lastModified: ReadTimestamp(reader, 11),
-            categoryId: ReadNullableGuid(reader, 12));
+            categoryId: ReadNullableGuid(reader, 12),
+            secretRefId: ReadNullableString(reader, 13));
     }
 
     private static Segment ReadSegment(SqliteDataReader reader)
@@ -281,6 +286,29 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
             reader.GetInt64(3),
             ParseEnum<SegmentState>(reader.GetString(4)),
             ReadNullableString(reader, 5));
+    }
+
+    private void EnsureSecretRefColumn()
+    {
+        var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var command = CreateCommand())
+        {
+            command.CommandText = "PRAGMA table_info(Downloads);";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                present.Add(reader.GetString(1));
+            }
+        }
+
+        if (present.Contains("SecretRefId"))
+        {
+            return;
+        }
+
+        using var alter = CreateCommand();
+        alter.CommandText = "ALTER TABLE Downloads ADD COLUMN SecretRefId TEXT NULL;";
+        alter.ExecuteNonQuery();
     }
 
     private SqliteCommand CreateCommand(SqliteTransaction? transaction = null)
@@ -302,6 +330,11 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
         if (!Enum.IsDefined(job.Protocol))
         {
             throw new ArgumentOutOfRangeException(nameof(job), job.Protocol, "Protocol is not a defined download protocol.");
+        }
+
+        if (job.SecretRefId is not null && !SecretId.IsValid(job.SecretRefId))
+        {
+            throw new ArgumentException("The vault identifier is not valid.", nameof(job));
         }
 
         foreach (var segment in segments)

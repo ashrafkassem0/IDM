@@ -47,7 +47,11 @@ public sealed class SqliteSettingsStore : ISettingsStore
             ReadSoundPath(rows, SettingsKeys.FailureSound),
             ReadCaptureKey(rows, SettingsKeys.ForceCaptureKey, AppSettings.DefaultForceCaptureKey),
             ReadCaptureKey(rows, SettingsKeys.PreventCaptureKey, AppSettings.DefaultPreventCaptureKey),
-            ReadUserTemplates(rows));
+            ReadUserTemplates(rows),
+            ReadStringList(rows, SettingsKeys.ProxyBypass),
+            ReadOptionalText(rows, SettingsKeys.ProxyScript),
+            ReadOptionalText(rows, SettingsKeys.SystemProxy),
+            ReadSchemeProxies(rows));
     }
 
     /// <inheritdoc />
@@ -69,6 +73,10 @@ public sealed class SqliteSettingsStore : ISettingsStore
         Write(SettingsKeys.ForceCaptureKey, JsonSerializer.Serialize(settings.ForceCaptureKey, JsonOptions), transaction);
         Write(SettingsKeys.PreventCaptureKey, JsonSerializer.Serialize(settings.PreventCaptureKey, JsonOptions), transaction);
         Write(SettingsKeys.UserProjectTemplates, JsonSerializer.Serialize(settings.UserTemplates, JsonOptions), transaction);
+        Write(SettingsKeys.ProxyBypass, JsonSerializer.Serialize(settings.ProxyBypass, JsonOptions), transaction);
+        Write(SettingsKeys.ProxyScript, JsonSerializer.Serialize(settings.ProxyScript, JsonOptions), transaction);
+        Write(SettingsKeys.SystemProxy, JsonSerializer.Serialize(settings.SystemProxy, JsonOptions), transaction);
+        Write(SettingsKeys.SchemeProxies, JsonSerializer.Serialize(settings.SchemeProxies, JsonOptions), transaction);
         transaction.Commit();
     }
 
@@ -139,6 +147,16 @@ public sealed class SqliteSettingsStore : ISettingsStore
         }
     }
 
+    private static IReadOnlyList<SchemeProxy> ReadSchemeProxies(IReadOnlyDictionary<string, string> rows)
+    {
+        if (!TryRead(rows, SettingsKeys.SchemeProxies, out List<SchemeProxy>? values) || values is null || HasNull(values))
+        {
+            return [];
+        }
+
+        return values;
+    }
+
     private static IReadOnlyList<HostConnectionLimit> ReadConnectionExceptions(IReadOnlyDictionary<string, string> rows)
     {
         if (!TryRead(rows, SettingsKeys.ConnectionExceptions, out List<HostConnectionLimit>? values) || values is null)
@@ -179,6 +197,16 @@ public sealed class SqliteSettingsStore : ISettingsStore
         if (!TryRead(rows, key, out string? value) || string.IsNullOrWhiteSpace(value))
         {
             return fallback;
+        }
+
+        return value.Trim();
+    }
+
+    private static string ReadOptionalText(IReadOnlyDictionary<string, string> rows, string key)
+    {
+        if (!TryRead(rows, key, out string? value) || string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
         }
 
         return value.Trim();
@@ -242,6 +270,19 @@ public sealed class SqliteSettingsStore : ISettingsStore
             value = default;
             return false;
         }
+    }
+
+    private static bool HasNull(List<SchemeProxy> values)
+    {
+        foreach (var value in values)
+        {
+            if (value is null)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool HasBlank(string[] values)

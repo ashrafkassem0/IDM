@@ -448,6 +448,7 @@ public sealed class SqliteDownloadRepositoryTests : IDisposable
         Assert.Equal(expected.Protocol, actual.Protocol);
         Assert.Equal(expected.ETag, actual.ETag);
         Assert.Equal(expected.LastModified, actual.LastModified);
+        Assert.Equal(expected.SecretRefId, actual.SecretRefId);
     }
 
     private static void AssertSegmentEqual(Segment expected, Segment actual)

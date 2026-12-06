@@ -144,6 +144,50 @@ public class DomainShapeTests
             preventCaptureKey: " ");
         Assert.Equal("Shift", changedKeys.ForceCaptureKey);
         Assert.Equal(AppSettings.DefaultPreventCaptureKey, changedKeys.PreventCaptureKey);
+        Assert.Empty(unlimited.ProxyBypass);
+        Assert.Equal(string.Empty, unlimited.ProxyScript);
+        Assert.Equal(string.Empty, unlimited.SystemProxy);
+        Assert.Empty(unlimited.SchemeProxies);
+    }
+
+    [Fact]
+    public void ProxySettingsStoreTheRouteInputs()
+    {
+        var proxies = new List<SchemeProxy> { new(" HTTPS ", " 127.0.0.1:8443 ") };
+        var settings = new AppSettings(
+            [],
+            [],
+            [],
+            quota: null,
+            AppTheme.Light,
+            silentMode: false,
+            proxyBypass: ["localhost", "*.example.com"],
+            proxyScript: " http://127.0.0.1/proxy.pac ",
+            systemProxy: " http=127.0.0.1:8080 ",
+            schemeProxies: proxies);
+        proxies.Clear();
+
+        Assert.Equal(["localhost", "*.example.com"], settings.ProxyBypass);
+        Assert.Equal("http://127.0.0.1/proxy.pac", settings.ProxyScript);
+        Assert.Equal("http=127.0.0.1:8080", settings.SystemProxy);
+        var scheme = Assert.Single(settings.SchemeProxies);
+        Assert.Equal("HTTPS", scheme.Scheme);
+        Assert.Equal("127.0.0.1:8443", scheme.Address);
+
+        var kept = settings.WithUserTemplate(new ProjectTemplate(
+            "Route",
+            ["*"],
+            ["*.bin"],
+            currentSiteDepth: 1,
+            otherSitesDepth: 0,
+            convertLinks: false));
+        Assert.Equal(["localhost", "*.example.com"], kept.ProxyBypass);
+        Assert.Equal(settings.ProxyScript, kept.ProxyScript);
+        Assert.Equal(settings.SystemProxy, kept.SystemProxy);
+        Assert.Equal(settings.SchemeProxies, kept.SchemeProxies);
+
+        Assert.Throws<ArgumentException>(() => new SchemeProxy(" ", "127.0.0.1:80"));
+        Assert.Throws<ArgumentException>(() => new SchemeProxy("https", " "));
     }
 
     [Fact]

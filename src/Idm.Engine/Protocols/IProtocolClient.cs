@@ -2,7 +2,7 @@ namespace Idm.Engine.Protocols;
 
 /// <summary>
 /// Reads a byte range from a download address.
-/// HTTP implements this now. FTP can implement the same contract later.
+/// HTTP and FTP implement this. MMS fails with a clear message.
 /// </summary>
 public interface IProtocolClient
 {

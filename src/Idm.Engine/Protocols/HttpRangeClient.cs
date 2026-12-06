@@ -7,17 +7,48 @@ namespace Idm.Engine.Protocols;
 /// Reads HTTP and HTTPS byte ranges.
 /// One <see cref="SocketsHttpHandler"/> pools keep-alive connections, and one
 /// <see cref="HttpClient"/> is created from that handler. Every range read uses that pair.
+/// When an <see cref="HttpAuthentication"/> is supplied, each read applies it on this same handler.
 /// Disposing this type disposes both. Cookies and passwords are not recorded.
 /// </summary>
 public sealed class HttpRangeClient : IProtocolClient, IDisposable
 {
     private readonly SocketsHttpHandler _handler;
     private readonly HttpClient _client;
+    private readonly HttpAuthentication? _authentication;
+    private readonly Func<string, string>? _readSecret;
     private int _disposed;
 
     /// <summary>Creates the shared handler and the client that range reads reuse.</summary>
     public HttpRangeClient()
+        : this(authentication: null, readSecret: null, initialized: true)
     {
+    }
+
+    /// <summary>
+    /// Creates the shared handler and applies <paramref name="authentication"/> on each read.
+    /// <paramref name="readSecret"/> is the vault read. It returns the password for a secret id.
+    /// The password is placed on the request or the handler credential cache and is not recorded.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="authentication"/> or <paramref name="readSecret"/> is null.
+    /// </exception>
+    public HttpRangeClient(HttpAuthentication authentication, Func<string, string> readSecret)
+        : this(
+            authentication ?? throw new ArgumentNullException(nameof(authentication)),
+            readSecret ?? throw new ArgumentNullException(nameof(readSecret)),
+            initialized: true)
+    {
+    }
+
+    private HttpRangeClient(HttpAuthentication? authentication, Func<string, string>? readSecret, bool initialized)
+    {
+        if (!initialized || authentication is null != readSecret is null)
+        {
+            throw new ArgumentNullException(authentication is null ? nameof(authentication) : nameof(readSecret));
+        }
+
+        _authentication = authentication;
+        _readSecret = readSecret;
         var handler = new SocketsHttpHandler
         {
             PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
@@ -95,6 +126,7 @@ public sealed class HttpRangeClient : IProtocolClient, IDisposable
         request.Headers.Range = end is long rangeEnd
             ? new RangeHeaderValue(start, rangeEnd)
             : new RangeHeaderValue(start, null);
+        Authenticate(request, address);
 
         var response = await _client
             .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
@@ -180,6 +212,7 @@ public sealed class HttpRangeClient : IProtocolClient, IDisposable
         request.VersionPolicy = HttpVersionPolicy.RequestVersionOrLower;
         request.Headers.ConnectionClose = false;
         request.Headers.Range = range;
+        Authenticate(request, address);
 
         var response = await _client
             .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
@@ -246,6 +279,16 @@ public sealed class HttpRangeClient : IProtocolClient, IDisposable
         }
 
         GC.SuppressFinalize(this);
+    }
+
+    private void Authenticate(HttpRequestMessage request, Uri address)
+    {
+        if (_authentication is null || _readSecret is null)
+        {
+            return;
+        }
+
+        _authentication.Apply(request, _handler, address, _readSecret);
     }
 
     private static bool IsHttp(Uri address)

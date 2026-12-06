@@ -1,3 +1,5 @@
+using Idm.Domain.Secrets;
+
 namespace Idm.Domain.Downloads;
 
 /// <summary>
@@ -33,7 +35,8 @@ public sealed class DownloadJob
         int attempts = 0,
         string? etag = null,
         DateTimeOffset? lastModified = null,
-        Guid? categoryId = null)
+        Guid? categoryId = null,
+        string? secretRefId = null)
     {
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(tempPath);
@@ -52,6 +55,7 @@ public sealed class DownloadJob
         Attempts = attempts;
         ETag = etag;
         LastModified = lastModified;
+        SecretRefId = secretRefId;
     }
 
     /// <summary>Identity of this job.</summary>
@@ -92,4 +96,24 @@ public sealed class DownloadJob
 
     /// <summary>Last-modified time used for a conditional resume.</summary>
     public DateTimeOffset? LastModified { get; set; }
+
+    private string? _secretRefId;
+
+    /// <summary>
+    /// Vault identifier for a site or proxy password.
+    /// The password text is not stored on the job. Only <see cref="SecretId"/> values are accepted.
+    /// </summary>
+    public string? SecretRefId
+    {
+        get => _secretRefId;
+        set
+        {
+            if (value is not null && !SecretId.IsValid(value))
+            {
+                throw new ArgumentException("The vault identifier is not valid.", nameof(value));
+            }
+
+            _secretRefId = value;
+        }
+    }
 }

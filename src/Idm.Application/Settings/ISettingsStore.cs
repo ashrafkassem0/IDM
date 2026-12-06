@@ -47,6 +47,21 @@ public static class SettingsKeys
 
     /// <summary>JSON array of grabber templates the user saved, each under its name.</summary>
     public const string UserProjectTemplates = "user-project-templates";
+
+    /// <summary>JSON array of addresses that connect directly. An entry may contain <c>*</c>.</summary>
+    public const string ProxyBypass = "proxy-bypass";
+
+    /// <summary>JSON string for the automatic configuration script. An empty string means no script.</summary>
+    public const string ProxyScript = "proxy-script";
+
+    /// <summary>
+    /// JSON string for the system proxy the caller already copied.
+    /// An empty string means none was copied. This store does not read the operating system.
+    /// </summary>
+    public const string SystemProxy = "system-proxy";
+
+    /// <summary>JSON array of manual proxies, one address per scheme. An entry has no password.</summary>
+    public const string SchemeProxies = "scheme-proxies";
 }
 
 /// <summary>
@@ -65,6 +80,8 @@ public interface ISettingsStore
     /// the completion and failure sound paths to empty,
     /// the force key to <see cref="AppSettings.DefaultForceCaptureKey"/>, and the prevent key to <see cref="AppSettings.DefaultPreventCaptureKey"/>.
     /// User project templates default to an empty list.
+    /// Proxy bypass and per-scheme proxies default to empty lists.
+    /// The configuration script and the copied system proxy default to empty.
     /// </summary>
     AppSettings Load();
 

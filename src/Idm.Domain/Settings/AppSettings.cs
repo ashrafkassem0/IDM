@@ -68,7 +68,35 @@ public sealed record HostConnectionLimit
 }
 
 /// <summary>
+/// One manual proxy for a single address scheme.
+/// The value is text. It does not open a socket and it does not store a password.
+/// </summary>
+public sealed record SchemeProxy
+{
+    /// <summary>
+    /// Stores the scheme and the proxy used for it.
+    /// Both sides are trimmed. A blank side is rejected.
+    /// </summary>
+    /// <param name="scheme">Address scheme, such as <c>https</c> or <c>ftp</c>.</param>
+    /// <param name="address">Proxy for that scheme. This is not a password.</param>
+    public SchemeProxy(string scheme, string address)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(scheme);
+        ArgumentException.ThrowIfNullOrWhiteSpace(address);
+        Scheme = scheme.Trim();
+        Address = address.Trim();
+    }
+
+    /// <summary>Address scheme, such as <c>https</c> or <c>ftp</c>.</summary>
+    public string Scheme { get; }
+
+    /// <summary>Proxy for <see cref="Scheme"/>. This is not a password.</summary>
+    public string Address { get; }
+}
+
+/// <summary>
 /// Options kept on the settings object. Nothing is read from or written to disk.
+/// Proxy bypass, the configuration script, the copied system proxy, and per-scheme proxies are stored here too.
 /// </summary>
 public sealed record AppSettings
 {
@@ -93,6 +121,9 @@ public sealed record AppSettings
     /// A null or blank <paramref name="forceCaptureKey"/> uses <see cref="DefaultForceCaptureKey"/>.
     /// A null or blank <paramref name="preventCaptureKey"/> uses <see cref="DefaultPreventCaptureKey"/>.
     /// A null <paramref name="userTemplates"/> stores an empty list. Names in that list are unique, ignoring case.
+    /// A null <paramref name="proxyBypass"/> or <paramref name="schemeProxies"/> stores an empty list.
+    /// A null or blank <paramref name="proxyScript"/> stores an empty script, which means no script is configured.
+    /// A null or blank <paramref name="systemProxy"/> stores an empty string, which means no system proxy was copied.
     /// </summary>
     public AppSettings(
         IReadOnlyList<string> captureExtensions,
@@ -107,7 +138,11 @@ public sealed record AppSettings
         string? failureSoundPath = null,
         string? forceCaptureKey = null,
         string? preventCaptureKey = null,
-        IReadOnlyList<ProjectTemplate>? userTemplates = null)
+        IReadOnlyList<ProjectTemplate>? userTemplates = null,
+        IReadOnlyList<string>? proxyBypass = null,
+        string? proxyScript = null,
+        string? systemProxy = null,
+        IReadOnlyList<SchemeProxy>? schemeProxies = null)
     {
         if (!Enum.IsDefined(theme))
         {
@@ -140,11 +175,15 @@ public sealed record AppSettings
         SilentMode = silentMode;
         ConnectionTimeout = timeout;
         GlobalConnectionLimit = connectionLimit;
-        CompletionSoundPath = NormalizeSoundPath(completionSoundPath);
-        FailureSoundPath = NormalizeSoundPath(failureSoundPath);
+        CompletionSoundPath = NormalizeOptionalText(completionSoundPath);
+        FailureSoundPath = NormalizeOptionalText(failureSoundPath);
         ForceCaptureKey = NormalizeCaptureKey(forceCaptureKey, DefaultForceCaptureKey);
         PreventCaptureKey = NormalizeCaptureKey(preventCaptureKey, DefaultPreventCaptureKey);
         UserTemplates = ProjectTemplate.Snapshot(userTemplates);
+        ProxyBypass = ListCopies.Strings(proxyBypass ?? [], nameof(proxyBypass));
+        ProxyScript = NormalizeOptionalText(proxyScript);
+        SystemProxy = NormalizeOptionalText(systemProxy);
+        SchemeProxies = ListCopies.Items(schemeProxies ?? [], nameof(schemeProxies));
     }
 
     /// <summary>
@@ -188,7 +227,11 @@ public sealed record AppSettings
             FailureSoundPath,
             ForceCaptureKey,
             PreventCaptureKey,
-            merged);
+            merged,
+            ProxyBypass,
+            ProxyScript,
+            SystemProxy,
+            SchemeProxies);
     }
 
     /// <summary>Extensions captured from the browser.</summary>
@@ -245,9 +288,33 @@ public sealed record AppSettings
     /// </summary>
     public IReadOnlyList<ProjectTemplate> UserTemplates { get; }
 
-    /// <summary>Blank paths stay empty so the event stays silent.</summary>
-    private static string NormalizeSoundPath(string? path)
-        => string.IsNullOrWhiteSpace(path) ? string.Empty : path.Trim();
+    /// <summary>
+    /// Addresses that connect directly. An entry may contain <c>*</c>.
+    /// Empty until the user adds one.
+    /// </summary>
+    public IReadOnlyList<string> ProxyBypass { get; }
+
+    /// <summary>
+    /// Automatic configuration script.
+    /// Empty until one is set, and an empty script means this step is skipped.
+    /// </summary>
+    public string ProxyScript { get; }
+
+    /// <summary>
+    /// System proxy string already copied by the caller.
+    /// Empty until one is copied. This is not read from the operating system here.
+    /// </summary>
+    public string SystemProxy { get; }
+
+    /// <summary>
+    /// Manual proxy for each address scheme.
+    /// Empty until the user adds one. No password is stored on an entry.
+    /// </summary>
+    public IReadOnlyList<SchemeProxy> SchemeProxies { get; }
+
+    /// <summary>Blank text is stored empty.</summary>
+    private static string NormalizeOptionalText(string? value)
+        => string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
 
     /// <summary>Blank keys stay on the documented default so capture still has a modifier.</summary>
     private static string NormalizeCaptureKey(string? key, string fallback)

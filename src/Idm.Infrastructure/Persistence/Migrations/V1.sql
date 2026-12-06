@@ -1,5 +1,5 @@
 -- V1 schema. Lists and settings values are JSON text.
--- LoginSecretRefId is a vault identifier. The password is not stored.
+-- LoginSecretRefId and Downloads.SecretRefId are vault identifiers. The password is not stored.
 
 CREATE TABLE IF NOT EXISTS Downloads (
     Id TEXT NOT NULL PRIMARY KEY,
@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS Downloads (
     Protocol TEXT NOT NULL,
     ETag TEXT NULL,
     LastModified TEXT NULL,
-    CategoryId TEXT NULL
+    CategoryId TEXT NULL,
+    SecretRefId TEXT NULL
 );
 
 CREATE TABLE IF NOT EXISTS Segments (

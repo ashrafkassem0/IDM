@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Idm.Application.Grabber;
+using Idm.Application.Secrets;
 using Idm.Domain.Grabber;
 using Microsoft.Data.Sqlite;
 
@@ -9,17 +10,23 @@ namespace Idm.Infrastructure.Persistence;
 /// <summary>
 /// SQLite store for <see cref="GrabberProject"/> in the same database as downloads.
 /// Passwords are not stored. A login keeps the user name and the vault identifier only.
+/// When a vault is attached, removing the login or the project deletes that secret.
 /// Delete removes the project row and does not remove download jobs.
 /// </summary>
 public sealed class SqliteGrabberProjectRepository : IGrabberProjectRepository
 {
     private readonly IdmDb _database;
+    private readonly ISecretStore? _secrets;
 
-    /// <summary>Creates a store on an already opened database.</summary>
-    public SqliteGrabberProjectRepository(IdmDb database)
+    /// <summary>
+    /// Creates a store on an already opened database.
+    /// <paramref name="secrets"/> deletes the vault entry when login data is removed.
+    /// </summary>
+    public SqliteGrabberProjectRepository(IdmDb database, ISecretStore? secrets = null)
     {
         ArgumentNullException.ThrowIfNull(database);
         _database = database;
+        _secrets = secrets;
         EnsureProjectColumns();
     }
 
@@ -27,10 +34,12 @@ public sealed class SqliteGrabberProjectRepository : IGrabberProjectRepository
     public void Save(GrabberProject project)
     {
         ArgumentNullException.ThrowIfNull(project);
+        var previous = _secrets is null ? null : ReadLoginSecretRefId(project.Id);
         using var transaction = _database.Connection.BeginTransaction();
         EnsureUniqueName(project, transaction);
         Upsert(project, transaction);
         transaction.Commit();
+        DeleteReplacedSecret(previous, project.Login?.SecretRefId);
     }
 
     /// <inheritdoc />
@@ -79,10 +88,15 @@ public sealed class SqliteGrabberProjectRepository : IGrabberProjectRepository
     /// <inheritdoc />
     public void Delete(Guid id)
     {
+        var previous = _secrets is null ? null : ReadLoginSecretRefId(id);
         using var command = CreateCommand();
         command.CommandText = "DELETE FROM GrabberProjects WHERE Id = $id;";
         AddText(command, "$id", FormatGuid(id));
         command.ExecuteNonQuery();
+        if (previous is not null)
+        {
+            _secrets?.Delete(previous);
+        }
     }
 
     /// <inheritdoc />
@@ -359,6 +373,30 @@ public sealed class SqliteGrabberProjectRepository : IGrabberProjectRepository
         {
             throw new InvalidDataException($"{column} is not a JSON list.", exception);
         }
+    }
+
+    private string? ReadLoginSecretRefId(Guid id)
+    {
+        using var command = CreateCommand();
+        command.CommandText = "SELECT LoginSecretRefId FROM GrabberProjects WHERE Id = $id;";
+        AddText(command, "$id", FormatGuid(id));
+        var value = command.ExecuteScalar();
+        return value is string text && text.Length > 0 ? text : null;
+    }
+
+    private void DeleteReplacedSecret(string? previous, string? current)
+    {
+        if (_secrets is null || string.IsNullOrEmpty(previous))
+        {
+            return;
+        }
+
+        if (string.Equals(previous, current, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _secrets.Delete(previous);
     }
 
     private SqliteCommand CreateCommand(SqliteTransaction? transaction = null)

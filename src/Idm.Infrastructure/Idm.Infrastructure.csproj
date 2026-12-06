@@ -4,6 +4,7 @@
     <ProjectReference Include="..\Idm.Application\Idm.Application.csproj" />
     <ProjectReference Include="..\Idm.Domain\Idm.Domain.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
   </ItemGroup>
 
   <ItemGroup>

@@ -40,6 +40,7 @@ public class DownloadJobTests
         Assert.Equal(DownloadProtocol.Https, job.Protocol);
         Assert.Equal("\"v1\"", job.ETag);
         Assert.Equal(modified, job.LastModified);
+        Assert.Null(job.SecretRefId);
 
         var uncategorized = new DownloadJob(
             Guid.NewGuid(),
@@ -49,6 +50,34 @@ public class DownloadJobTests
             DownloadProtocol.Http);
         Assert.Null(uncategorized.CategoryId);
         Assert.Null(uncategorized.QueueId);
+        Assert.Null(uncategorized.SecretRefId);
+    }
+
+    [Fact]
+    public void SecretRefIdAcceptsAVaultIdentifierOnly()
+    {
+        var job = new DownloadJob(
+            Guid.NewGuid(),
+            "https://example.com/file.bin",
+            "file.part",
+            "file.bin",
+            DownloadProtocol.Http);
+        var id = new string('a', 32);
+
+        job.SecretRefId = id;
+        Assert.Equal(id, job.SecretRefId);
+
+        job.SecretRefId = null;
+        Assert.Null(job.SecretRefId);
+
+        Assert.Throws<ArgumentException>(() => job.SecretRefId = "vault-secret-text");
+        Assert.Throws<ArgumentException>(() => new DownloadJob(
+            Guid.NewGuid(),
+            "https://example.com/file.bin",
+            "file.part",
+            "file.bin",
+            DownloadProtocol.Http,
+            secretRefId: "vault-secret-text"));
     }
 
     [Fact]
