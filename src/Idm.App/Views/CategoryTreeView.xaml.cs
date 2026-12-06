@@ -5,22 +5,22 @@ using Idm.App.ViewModels;
 namespace Idm.App.Views;
 
 /// <summary>
-/// Category, queue, and grabber tree.
-/// Grabber projects stay an empty node; this view does not load them and does not start a download.
+/// Category, status, and queue sidebar.
+/// Grabber projects stay under their folder. This view does not load them and does not start a download.
 /// </summary>
 public partial class CategoryTreeView : UserControl
 {
-    /// <summary>Creates the tree bound to the window's view model.</summary>
+    /// <summary>Creates the sidebar bound to the window's view model.</summary>
     public CategoryTreeView()
     {
         InitializeComponent();
     }
 
-    private void OnSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    private void OnRowClick(object sender, RoutedEventArgs e)
     {
-        if (DataContext is MainViewModel viewModel)
+        if (DataContext is MainViewModel viewModel && sender is FrameworkElement { DataContext: TreeNodeViewModel node })
         {
-            viewModel.SelectedNode = e.NewValue as TreeNodeViewModel;
+            viewModel.SelectedNode = node;
         }
     }
 }

@@ -10,6 +10,7 @@ namespace Idm.App.ViewModels;
 /// Each command calls <see cref="IDownloadCoordinator"/>.
 /// Start, stop, and delete stay disabled when nothing is selected, and they do not show an error dialog.
 /// Add asks <see cref="SilentModePolicy"/> once. The other commands do not read silent mode.
+/// Checked rows are run one job at a time. When none are checked, the commands use <see cref="SelectedJob"/>.
 /// </summary>
 public sealed class DownloadCommands
 {
@@ -19,6 +20,7 @@ public sealed class DownloadCommands
     private readonly RelayCommand _stop;
     private readonly RelayCommand _delete;
     private DownloadJob? _selectedJob;
+    private DownloadJob[] _checkedJobs = [];
     private Guid? _selectedQueueId;
 
     /// <summary>
@@ -102,6 +104,25 @@ public sealed class DownloadCommands
         }
     }
 
+    /// <summary>
+    /// Jobs the row checkboxes selected.
+    /// Start, stop, and delete run once for each job. An empty list falls back to <see cref="SelectedJob"/>.
+    /// </summary>
+    public void SetCheckedJobs(IReadOnlyList<DownloadJob> jobs)
+    {
+        ArgumentNullException.ThrowIfNull(jobs);
+        var copy = new DownloadJob[jobs.Count];
+        for (var index = 0; index < jobs.Count; index++)
+        {
+            var job = jobs[index];
+            ArgumentNullException.ThrowIfNull(job);
+            copy[index] = job;
+        }
+
+        _checkedJobs = copy;
+        NotifySelection();
+    }
+
     private void AddDownload()
     {
         _coordinator.AddJob();
@@ -117,49 +138,56 @@ public sealed class DownloadCommands
 
     private void StartSelected()
     {
-        var job = _selectedJob;
-        if (job is null)
+        foreach (var job in ActionJobs())
         {
-            return;
+            _coordinator.StartJob(job);
+            JobChanged?.Invoke(job);
         }
-
-        _coordinator.StartJob(job);
-        JobChanged?.Invoke(job);
     }
 
     private void StopSelected()
     {
-        if (_selectedJob is null && _selectedQueueId is Guid queueId)
+        var jobs = ActionJobs();
+        if (jobs.Length == 0)
         {
-            _coordinator.StopQueue(queueId);
+            if (_selectedQueueId is Guid queueId)
+            {
+                _coordinator.StopQueue(queueId);
+            }
+
             return;
         }
 
-        var job = _selectedJob;
-        if (job is null)
+        foreach (var job in jobs)
         {
-            return;
+            _coordinator.StopJob(job);
+            JobChanged?.Invoke(job);
         }
-
-        _coordinator.StopJob(job);
-        JobChanged?.Invoke(job);
     }
 
     private void DeleteSelected()
     {
-        var job = _selectedJob;
-        if (job is null)
+        foreach (var job in ActionJobs())
         {
-            return;
+            _coordinator.DeleteJob(job);
+            JobRemoved?.Invoke(job);
         }
-
-        _coordinator.DeleteJob(job);
-        JobRemoved?.Invoke(job);
     }
 
-    private bool HasSelectedJob() => _selectedJob is not null;
+    private DownloadJob[] ActionJobs()
+    {
+        if (_checkedJobs.Length > 0)
+        {
+            return (DownloadJob[])_checkedJobs.Clone();
+        }
 
-    private bool HasStopTarget() => _selectedJob is not null || _selectedQueueId is not null;
+        return _selectedJob is null ? [] : [_selectedJob];
+    }
+
+    private bool HasSelectedJob() => _selectedJob is not null || _checkedJobs.Length > 0;
+
+    private bool HasStopTarget()
+        => _selectedJob is not null || _checkedJobs.Length > 0 || _selectedQueueId is not null;
 
     private void NotifySelection()
     {

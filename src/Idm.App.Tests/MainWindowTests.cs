@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using Idm.App.ViewModels;
+using Idm.App.Views;
 using Idm.Application.Downloads;
 using Idm.Domain.Downloads;
 using Idm.Infrastructure.Persistence;
@@ -67,24 +68,54 @@ public sealed class MainWindowTests
                 Assert.Same(viewModel, window.DataContext);
                 var list = FindDescendant<ListView>(window);
                 Assert.NotNull(list);
-                var tree = FindDescendant<TreeView>(window);
-                Assert.NotNull(tree);
 
                 var closed = false;
                 window.Closed += (_, _) => closed = true;
                 window.Show();
                 PumpDispatcher();
                 Assert.Same(viewModel.Jobs, list.ItemsSource);
-                Assert.Same(viewModel.Tree, tree.ItemsSource);
-                var grabber = Assert.Single(viewModel.Tree);
-                Assert.Equal(TreeNodeKind.GrabberProjects, grabber.Kind);
+                var sidebar = FindDescendant<CategoryTreeView>(window);
+                Assert.NotNull(sidebar);
+                Assert.InRange(sidebar.ActualWidth, 250, 270);
+                var card = sidebar.FindName("SidebarCard") as Border;
+                Assert.NotNull(card);
+                Assert.Equal(new Thickness(12), card.Padding);
+                Assert.Equal(new Thickness(1), card.BorderThickness);
+                var grabber = Assert.Single(viewModel.Tree, node => node.Kind == TreeNodeKind.GrabberProjects);
+                Assert.Equal(1, viewModel.AllDownloads.Count);
+                Assert.Equal(1, viewModel.UnfinishedNode.Count);
+                Assert.Equal(0, viewModel.FinishedNode.Count);
+                Assert.Equal(0, grabber.Count);
                 Assert.Equal("مشاريع الجالب", grabber.Title);
                 Assert.Equal(FlowDirection.RightToLeft, window.FlowDirection);
+                Assert.Equal(ResizeMode.CanResize, window.ResizeMode);
                 Assert.Equal("مدير التحميل", window.Title);
-                Assert.NotNull(FindButton(window, "إضافة"));
-                Assert.NotNull(FindButton(window, "بدء"));
-                Assert.NotNull(FindButton(window, "إيقاف"));
-                Assert.NotNull(FindButton(window, "حذف"));
+                Assert.Equal(["المهام", "ملف", "التحميلات", "عرض", "مساعدة"], FindTopMenus(window));
+                var add = FindButton(window, "إضافة رابط");
+                Assert.NotNull(add);
+                Assert.True(add.IsEnabled);
+                var resume = FindButton(window, "استئناف");
+                Assert.NotNull(resume);
+                Assert.Same(viewModel.Commands.Start, resume.Command);
+                var stop = FindButton(window, "إيقاف");
+                Assert.NotNull(stop);
+                Assert.Same(viewModel.Commands.Stop, stop.Command);
+                var delete = FindButton(window, "حذف");
+                Assert.NotNull(delete);
+                Assert.Same(viewModel.Commands.Delete, delete.Command);
+                foreach (var label in new[] { "إيقاف الكل", "حذف المكتملة", "المجدول", "بدء القائمة", "خيارات" })
+                {
+                    var disabled = FindButton(window, label);
+                    Assert.NotNull(disabled);
+                    Assert.False(disabled.IsEnabled);
+                    disabled.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }
+
+                var texts = FindTexts(window);
+                Assert.Contains("—", texts);
+                Assert.Contains("سرعة التحميل الكلية", texts);
+                Assert.DoesNotContain(texts, text => text.Contains("14.8", StringComparison.Ordinal));
+                Assert.DoesNotContain(texts, text => text.Contains("IDM Studio", StringComparison.Ordinal));
                 Assert.NotNull(grabber.Children);
                 Assert.Empty(grabber.Children);
                 var shown = Assert.IsType<DownloadItemViewModel>(Assert.Single(list.Items));
@@ -160,7 +191,7 @@ public sealed class MainWindowTests
     {
         foreach (var child in LogicalTreeHelper.GetChildren(root))
         {
-            if (child is Button button && Equals(button.Content, content))
+            if (child is Button button && ButtonHasLabel(button, content))
             {
                 return button;
             }
@@ -176,6 +207,90 @@ public sealed class MainWindowTests
         }
 
         return null;
+    }
+
+    private static bool ButtonHasLabel(Button button, string content)
+    {
+        if (Equals(button.Content, content))
+        {
+            return true;
+        }
+
+        return ContainsText(button, content);
+    }
+
+    private static bool ContainsText(DependencyObject root, string content)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root))
+        {
+            if (child is TextBlock block && block.Text == content)
+            {
+                return true;
+            }
+
+            if (child is DependencyObject node && ContainsText(node, content))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static List<string> FindTopMenus(DependencyObject root)
+    {
+        var headers = new List<string>();
+        CollectMenus(root, headers);
+        return headers;
+    }
+
+    private static void CollectMenus(DependencyObject root, List<string> headers)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root))
+        {
+            if (child is not DependencyObject node)
+            {
+                continue;
+            }
+
+            if (node is Menu menu)
+            {
+                foreach (var item in menu.Items)
+                {
+                    if (item is MenuItem menuItem && menuItem.Header is string header)
+                    {
+                        headers.Add(header);
+                    }
+                }
+
+                continue;
+            }
+
+            CollectMenus(node, headers);
+        }
+    }
+
+    private static List<string> FindTexts(DependencyObject root)
+    {
+        var texts = new List<string>();
+        CollectTexts(root, texts);
+        return texts;
+    }
+
+    private static void CollectTexts(DependencyObject root, List<string> texts)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root))
+        {
+            if (child is TextBlock block && block.Text.Length > 0)
+            {
+                texts.Add(block.Text);
+            }
+
+            if (child is DependencyObject node)
+            {
+                CollectTexts(node, texts);
+            }
+        }
     }
 
     private static T? FindDescendant<T>(DependencyObject root)

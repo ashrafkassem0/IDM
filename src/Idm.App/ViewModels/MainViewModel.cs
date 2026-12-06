@@ -1,8 +1,12 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Globalization;
 using System.Windows.Data;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Idm.App.Resources;
+using Idm.App.Shell;
 using Idm.Application.Downloads;
 using Idm.Application.Grabber;
 using Idm.Application.Intake;
@@ -10,6 +14,7 @@ using Idm.Domain.Categories;
 using Idm.Domain.Downloads;
 using Idm.Domain.Intake;
 using Idm.Domain.Queues;
+using Idm.Domain.Settings;
 
 namespace Idm.App.ViewModels;
 
@@ -32,6 +37,14 @@ public sealed class MainViewModel : ObservableObject
     private TreeNodeViewModel? _selectedNode;
     private DownloadItemViewModel? _selectedItem;
     private string _addAddress = "";
+    private string _fileNameQuery = "";
+    private int _activeConnections;
+    private bool? _allVisibleChecked;
+    private bool _suspendChecks;
+    private string? _saveFolder;
+    private long? _freeBytes;
+    private string _freeSpaceText = "";
+    private string _visibleSummary = "";
 
     /// <summary>
     /// Loads jobs from <paramref name="repository"/> and builds the tree from
@@ -43,6 +56,7 @@ public sealed class MainViewModel : ObservableObject
     /// Add asks that policy once. When the file-info dialog is hidden, the suggested category folder
     /// is recorded as the save target and no file-info window is requested.
     /// <paramref name="grabberProjects"/> fills the grabber folder. When it is omitted, that folder stays empty.
+    /// <paramref name="settings"/> supplies the speed cap. A missing quota is shown as unlimited.
     /// </summary>
     public MainViewModel(
         IDownloadRepository repository,
@@ -50,7 +64,8 @@ public sealed class MainViewModel : ObservableObject
         IReadOnlyList<DownloadQueue>? queues = null,
         IDownloadCoordinator? coordinator = null,
         bool silentMode = false,
-        IGrabberProjectRepository? grabberProjects = null)
+        IGrabberProjectRepository? grabberProjects = null,
+        AppSettings? settings = null)
     {
         ArgumentNullException.ThrowIfNull(repository);
         _dispatcher = Dispatcher.CurrentDispatcher;
@@ -68,31 +83,59 @@ public sealed class MainViewModel : ObservableObject
         foreach (var job in repository.List())
         {
             _jobsById.Add(job.Id, job);
-            Jobs.Add(new DownloadItemViewModel(job, FindQueue(_queues, job.QueueId)));
+            var item = new DownloadItemViewModel(job, FindQueue(_queues, job.QueueId));
+            Watch(item);
+            Jobs.Add(item);
         }
 
-        Tree = BuildTree(_categories, _queues);
+        var built = BuildSidebar(_categories, _queues);
+        Tree = built.Nodes;
+        AllDownloads = built.All;
+        UnfinishedNode = built.Unfinished;
+        FinishedNode = built.Finished;
+        QueueCards = built.Queues;
+        GrabberFolder = built.Grabber;
         if (grabberProjects is not null)
         {
             GrabberTreeNodes.AttachTo(Tree, grabberProjects);
         }
 
+        RefreshCounts();
+        Jobs.CollectionChanged += OnJobsChanged;
         CollectionViewSource.GetDefaultView(Jobs).Filter = IncludeJob;
+        SpeedLimitText = FormatSpeedLimit(settings?.Quota);
+        SelectedNode = AllDownloads;
         Progress = new DispatcherProgress(this);
     }
 
     /// <summary>Jobs loaded from storage, in repository order.</summary>
     public ObservableCollection<DownloadItemViewModel> Jobs { get; }
 
-    /// <summary>Categories, then queues, then the grabber folder and its saved projects.</summary>
+    /// <summary>All downloads, status rows, queues, then the grabber folder and its saved projects.</summary>
     public ObservableCollection<TreeNodeViewModel> Tree { get; }
+
+    /// <summary>The all-downloads row. Its children are the loaded categories.</summary>
+    public TreeNodeViewModel AllDownloads { get; }
+
+    /// <summary>Downloads that are not completed.</summary>
+    public TreeNodeViewModel UnfinishedNode { get; }
+
+    /// <summary>Downloads whose state is completed.</summary>
+    public TreeNodeViewModel FinishedNode { get; }
+
+    /// <summary>Queue cards, in the order the queues were loaded.</summary>
+    public IReadOnlyList<TreeNodeViewModel> QueueCards { get; }
+
+    /// <summary>The grabber folder. Saved projects are its children.</summary>
+    public TreeNodeViewModel GrabberFolder { get; }
 
     /// <summary>Add, start, stop, and delete commands bound by the main window.</summary>
     public DownloadCommands Commands { get; }
 
     /// <summary>
-    /// The tree selection. A queue shows jobs with that queue id.
-    /// A category shows jobs in that category. The grabber node shows every loaded job.
+    /// The sidebar selection. A queue shows jobs with that queue id.
+    /// A category shows jobs in that category. All downloads, and the grabber node, show every loaded job.
+    /// Unfinished and finished show jobs by completion.
     /// </summary>
     public TreeNodeViewModel? SelectedNode
     {
@@ -104,10 +147,13 @@ public sealed class MainViewModel : ObservableObject
                 return;
             }
 
+            MarkSelected(value);
             Commands.SelectedQueueId = value is { Kind: TreeNodeKind.Queue, Id: Guid queueId }
                 ? queueId
                 : null;
             CollectionViewSource.GetDefaultView(Jobs).Refresh();
+            SyncCheckedJobs();
+            RefreshFreeSpace();
         }
     }
 
@@ -157,6 +203,144 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>True when at least one queue was loaded.</summary>
     public bool HasQueues => _queues.Count > 0;
+
+    /// <summary>
+    /// Text that hides rows whose file name does not contain it.
+    /// Blank shows every row the sidebar already allows.
+    /// </summary>
+    public string FileNameQuery
+    {
+        get => _fileNameQuery;
+        set
+        {
+            value ??= "";
+            if (!SetProperty(ref _fileNameQuery, value))
+            {
+                return;
+            }
+
+            CollectionViewSource.GetDefaultView(Jobs).Refresh();
+            SyncCheckedJobs();
+        }
+    }
+
+    /// <summary>
+    /// Connections a model already counted. Zero until <see cref="ReportActiveConnections"/> stores one.
+    /// Reading this does not open a connection.
+    /// </summary>
+    public int ActiveConnections => _activeConnections;
+
+    /// <summary>Text of <see cref="ActiveConnections"/> for the badge.</summary>
+    public string ConnectionBadgeText => _activeConnections.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Header checkbox. True checks every visible row. False clears those rows. Null means a mixed visible set.
+    /// Hidden rows are left as they are.
+    /// </summary>
+    public bool? AllVisibleChecked
+    {
+        get => _allVisibleChecked;
+        set
+        {
+            _suspendChecks = true;
+            try
+            {
+                var check = value == true;
+                foreach (var item in VisibleJobs())
+                {
+                    item.IsChecked = check;
+                }
+            }
+            finally
+            {
+                _suspendChecks = false;
+            }
+
+            SyncCheckedJobs();
+        }
+    }
+
+    /// <summary>Speed cap from settings, or unlimited when the quota is off.</summary>
+    public string SpeedLimitText { get; }
+
+    /// <summary>Free space on the save folder's drive. A missing folder is a dash.</summary>
+    public string FreeSpaceText => _freeSpaceText;
+
+    /// <summary>Counts of the rows the grid is showing.</summary>
+    public string VisibleSummary => _visibleSummary;
+
+    /// <summary>Folder whose drive supplies <see cref="FreeSpaceText"/>. Null when no category folder is loaded.</summary>
+    public string? SaveFolder => _saveFolder;
+
+    /// <summary>Bytes read from <see cref="SaveFolder"/>'s drive. Null when that drive cannot be read.</summary>
+    public long? FreeBytes => _freeBytes;
+
+    /// <summary>
+    /// Stores <paramref name="count"/> for the connection badge.
+    /// This does not open a connection.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative.</exception>
+    public void ReportActiveConnections(int count)
+    {
+        if (count < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), count, "Active connections cannot be negative.");
+        }
+
+        if (SetProperty(ref _activeConnections, count))
+        {
+            OnPropertyChanged(nameof(ConnectionBadgeText));
+        }
+    }
+
+    /// <summary>
+    /// Copies measured speeds onto downloading rows.
+    /// A missing or non-positive speed leaves that row's speed as a dash.
+    /// This does not open a connection.
+    /// </summary>
+    public void ApplyJobSpeeds(IReadOnlyDictionary<Guid, double> bytesPerSecond)
+    {
+        ArgumentNullException.ThrowIfNull(bytesPerSecond);
+        foreach (var item in Jobs)
+        {
+            if (item.State == DownloadState.Downloading
+                && bytesPerSecond.TryGetValue(item.Id, out var rate)
+                && rate > 0)
+            {
+                item.ApplyMeasuredSpeed(rate);
+            }
+            else
+            {
+                item.ApplyMeasuredSpeed(null);
+            }
+        }
+    }
+
+    /// <summary>Reads free space again from the save folder's drive.</summary>
+    public void RefreshFreeSpace()
+    {
+        var folder = CurrentSaveFolder();
+        var bytes = DiskFreeSpace.AvailableBytes(folder);
+        var amount = bytes is long value ? ByteText.Format(value) : UiText.Get("Shell.SpeedUnknown");
+        var text = string.Format(CultureInfo.InvariantCulture, UiText.Get("Grid.FreeSpace"), amount);
+        if (_saveFolder != folder)
+        {
+            _saveFolder = folder;
+            OnPropertyChanged(nameof(SaveFolder));
+        }
+
+        if (_freeBytes != bytes)
+        {
+            _freeBytes = bytes;
+            OnPropertyChanged(nameof(FreeBytes));
+        }
+
+        if (_freeSpaceText != text)
+        {
+            _freeSpaceText = text;
+            OnPropertyChanged(nameof(FreeSpaceText));
+        }
+    }
 
     /// <summary>
     /// Called for each accepted drop or clipboard address when silent mode is off.
@@ -333,6 +517,70 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>
+    /// The stored job and the segments that belong to it.
+    /// Segments stored for another download are left out.
+    /// A repository that cannot load one job yields an empty segment list.
+    /// This does not open a connection.
+    /// </summary>
+    /// <exception cref="ArgumentException">The list does not contain <paramref name="id"/>.</exception>
+    public (DownloadJob Job, IReadOnlyList<Segment> Segments) ReadJob(Guid id)
+    {
+        if (!_jobsById.TryGetValue(id, out var job))
+        {
+            throw new ArgumentException("The list does not contain that download.", nameof(id));
+        }
+
+        return (job, LoadSegments(id));
+    }
+
+    /// <summary>
+    /// Pauses <paramref name="id"/> through the same stop the toolbar uses for one job.
+    /// Other rows stay as they are. The row is not removed.
+    /// </summary>
+    public void PauseJob(Guid id)
+    {
+        if (!_jobsById.TryGetValue(id, out var job))
+        {
+            return;
+        }
+
+        _coordinator.StopJob(job);
+        OnJobChanged(job);
+    }
+
+    private IReadOnlyList<Segment> LoadSegments(Guid id)
+    {
+        try
+        {
+            var stored = _repository.GetById(id);
+            if (stored is null)
+            {
+                return [];
+            }
+
+            return SegmentsOf(id, stored.Value.Segments);
+        }
+        catch (NotSupportedException)
+        {
+            return [];
+        }
+    }
+
+    private static List<Segment> SegmentsOf(Guid id, IReadOnlyList<Segment> segments)
+    {
+        var owned = new List<Segment>(segments.Count);
+        foreach (var segment in segments)
+        {
+            if (segment is not null && segment.DownloadId == id)
+            {
+                owned.Add(segment);
+            }
+        }
+
+        return owned;
+    }
+
+    /// <summary>
     /// Records the suggested category folder as the save target.
     /// When <see cref="AddAddress"/> is present, the job is kept with its final path in that folder.
     /// This method does not construct a window.
@@ -372,6 +620,9 @@ public sealed class MainViewModel : ObservableObject
             }
 
             item.ApplyState(job.State);
+            RefreshCounts();
+            CollectionViewSource.GetDefaultView(Jobs).Refresh();
+            SyncCheckedJobs();
             return;
         }
     }
@@ -410,19 +661,218 @@ public sealed class MainViewModel : ObservableObject
         }
 
         var selected = _selectedNode;
-        if (selected is null)
+        var visible = selected is null
+            || SidebarMembership.Visible(
+                selected.Kind,
+                selected.Id,
+                new SidebarJob(job.CategoryId, job.QueueId, job.State));
+        if (!visible)
         {
-            return true;
+            return false;
         }
 
-        return selected.Kind switch
+        var query = _fileNameQuery.Trim();
+        return query.Length == 0
+            || job.FileName.Contains(query, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void OnJobsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.OldItems is not null)
         {
-            TreeNodeKind.Category => selected.Id is Guid categoryId && job.CategoryId == categoryId,
-            TreeNodeKind.Queue => selected.Id is Guid queueId && job.QueueId == queueId,
-            TreeNodeKind.GrabberProjects => true,
-            TreeNodeKind.GrabberProject => true,
-            _ => true,
-        };
+            foreach (var entry in e.OldItems)
+            {
+                if (entry is DownloadItemViewModel oldItem)
+                {
+                    oldItem.PropertyChanged -= OnItemPropertyChanged;
+                }
+            }
+        }
+
+        if (e.NewItems is not null)
+        {
+            foreach (var entry in e.NewItems)
+            {
+                if (entry is DownloadItemViewModel newItem)
+                {
+                    Watch(newItem);
+                }
+            }
+        }
+
+        RefreshCounts();
+        SyncCheckedJobs();
+    }
+
+    private void Watch(DownloadItemViewModel item)
+    {
+        item.PropertyChanged += OnItemPropertyChanged;
+    }
+
+    private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_suspendChecks || e.PropertyName != nameof(DownloadItemViewModel.IsChecked))
+        {
+            return;
+        }
+
+        SyncCheckedJobs();
+    }
+
+    private void SyncCheckedJobs()
+    {
+        var jobs = new List<DownloadJob>();
+        var visible = 0;
+        var checkedCount = 0;
+        foreach (var item in VisibleJobs())
+        {
+            visible++;
+            if (!item.IsChecked)
+            {
+                continue;
+            }
+
+            checkedCount++;
+            if (_jobsById.TryGetValue(item.Id, out var job))
+            {
+                jobs.Add(job);
+            }
+        }
+
+        Commands.SetCheckedJobs(jobs);
+        bool? flag = visible > 0 && checkedCount == visible
+            ? true
+            : checkedCount > 0
+                ? null
+                : false;
+        if (_allVisibleChecked != flag)
+        {
+            _allVisibleChecked = flag;
+            OnPropertyChanged(nameof(AllVisibleChecked));
+        }
+
+        RefreshSummary();
+    }
+
+    private void RefreshSummary()
+    {
+        var total = 0;
+        var completed = 0;
+        var active = 0;
+        var scheduled = 0;
+        var paused = 0;
+        foreach (var item in VisibleJobs())
+        {
+            total++;
+            switch (item.StatusKind)
+            {
+                case RowStatusKind.Completed:
+                    completed++;
+                    break;
+                case RowStatusKind.Downloading:
+                    active++;
+                    break;
+                case RowStatusKind.Scheduled:
+                    scheduled++;
+                    break;
+                case RowStatusKind.Paused:
+                    paused++;
+                    break;
+            }
+        }
+
+        var text = string.Format(
+            CultureInfo.InvariantCulture,
+            UiText.Get("Grid.Summary"),
+            total,
+            completed,
+            active,
+            scheduled,
+            paused);
+        if (_visibleSummary == text)
+        {
+            return;
+        }
+
+        _visibleSummary = text;
+        OnPropertyChanged(nameof(VisibleSummary));
+    }
+
+    private List<DownloadItemViewModel> VisibleJobs()
+    {
+        var visible = new List<DownloadItemViewModel>();
+        foreach (var item in CollectionViewSource.GetDefaultView(Jobs))
+        {
+            if (item is DownloadItemViewModel job)
+            {
+                visible.Add(job);
+            }
+        }
+
+        return visible;
+    }
+
+    private string? CurrentSaveFolder()
+    {
+        if (_selectedNode is { Kind: TreeNodeKind.Category, Id: Guid id })
+        {
+            foreach (var category in _categories)
+            {
+                if (category.Id == id)
+                {
+                    return category.Folder;
+                }
+            }
+        }
+
+        return _categories.Count == 0 ? null : _categories[0].Folder;
+    }
+
+    private static string FormatSpeedLimit(Quota? quota)
+    {
+        var value = quota is null
+            ? UiText.Get("Grid.Unlimited")
+            : SessionSpeed.Format(quota.AmountBytes / quota.Window.TotalSeconds);
+        return string.Format(CultureInfo.InvariantCulture, UiText.Get("Grid.SpeedLimit"), value);
+    }
+
+    private void RefreshCounts()
+    {
+        var jobs = new List<SidebarJob>(Jobs.Count);
+        foreach (var job in Jobs)
+        {
+            jobs.Add(new SidebarJob(job.CategoryId, job.QueueId, job.State));
+        }
+
+        foreach (var node in Flatten(Tree))
+        {
+            node.ApplyJobs(jobs);
+        }
+    }
+
+    private void MarkSelected(TreeNodeViewModel? selected)
+    {
+        foreach (var node in Flatten(Tree))
+        {
+            node.IsSelected = ReferenceEquals(node, selected);
+        }
+    }
+
+    private static IEnumerable<TreeNodeViewModel> Flatten(IEnumerable<TreeNodeViewModel> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            yield return node;
+            if (node.Children is null)
+            {
+                continue;
+            }
+
+            foreach (var child in Flatten(node.Children))
+            {
+                yield return child;
+            }
+        }
     }
 
     private void ApplyProgress(JobProgressUpdate update)
@@ -491,28 +941,69 @@ public sealed class MainViewModel : ObservableObject
         return null;
     }
 
-    private static ObservableCollection<TreeNodeViewModel> BuildTree(
+    private readonly record struct SidebarNodes(
+        ObservableCollection<TreeNodeViewModel> Nodes,
+        TreeNodeViewModel All,
+        TreeNodeViewModel Unfinished,
+        TreeNodeViewModel Finished,
+        IReadOnlyList<TreeNodeViewModel> Queues,
+        TreeNodeViewModel Grabber);
+
+    private static SidebarNodes BuildSidebar(
         IReadOnlyList<Category> categories,
         IReadOnlyList<DownloadQueue> queues)
     {
-        var nodes = new ObservableCollection<TreeNodeViewModel>();
+        var all = new TreeNodeViewModel(
+            UiText.Get("Tree.All"),
+            TreeNodeKind.All,
+            id: null,
+            allowChildren: true,
+            icon: CategoryGlyph.Folder);
         foreach (var category in categories)
         {
             ArgumentNullException.ThrowIfNull(category);
-            nodes.Add(new TreeNodeViewModel(category.Name, TreeNodeKind.Category, category.Id));
+            all.Children!.Add(new TreeNodeViewModel(
+                category.Name,
+                TreeNodeKind.Category,
+                category.Id,
+                icon: CategoryGlyph.ForExtensions(category.Extensions)));
         }
 
+        var unfinished = new TreeNodeViewModel(
+            UiText.Get("Tree.Unfinished"),
+            TreeNodeKind.Unfinished,
+            id: null,
+            icon: CategoryGlyph.Download);
+        var finished = new TreeNodeViewModel(
+            UiText.Get("Tree.Finished"),
+            TreeNodeKind.Finished,
+            id: null,
+            icon: CategoryGlyph.Check);
+        var queueNodes = new List<TreeNodeViewModel>(queues.Count);
         foreach (var queue in queues)
         {
-            nodes.Add(new TreeNodeViewModel(queue.Name, TreeNodeKind.Queue, queue.Id));
+            queueNodes.Add(new TreeNodeViewModel(
+                queue.Name,
+                TreeNodeKind.Queue,
+                queue.Id,
+                scheduleStart: queue.StartAt));
         }
 
-        nodes.Add(new TreeNodeViewModel(
+        var grabber = new TreeNodeViewModel(
             UiText.Get("Tree.GrabberProjects"),
             TreeNodeKind.GrabberProjects,
-            null,
-            allowChildren: true));
-        return nodes;
+            id: null,
+            allowChildren: true,
+            icon: CategoryGlyph.Folder);
+
+        var nodes = new ObservableCollection<TreeNodeViewModel> { all, unfinished, finished };
+        foreach (var queue in queueNodes)
+        {
+            nodes.Add(queue);
+        }
+
+        nodes.Add(grabber);
+        return new SidebarNodes(nodes, all, unfinished, finished, queueNodes, grabber);
     }
 
     private sealed class DispatcherProgress : IProgress<JobProgressUpdate>

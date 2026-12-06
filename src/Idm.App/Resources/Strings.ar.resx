@@ -27,6 +27,15 @@
   <data name="Grid.Received" xml:space="preserve"><value>المستلم</value></data>
   <data name="Grid.Total" xml:space="preserve"><value>الإجمالي</value></data>
   <data name="Tree.GrabberProjects" xml:space="preserve"><value>مشاريع الجالب</value></data>
+  <data name="Tree.Categories" xml:space="preserve"><value>التصنيفات</value></data>
+  <data name="Tree.Queues" xml:space="preserve"><value>قوائم الانتظار</value></data>
+  <data name="Tree.All" xml:space="preserve"><value>كافة التحميلات</value></data>
+  <data name="Tree.Unfinished" xml:space="preserve"><value>غير مكتملة</value></data>
+  <data name="Tree.Finished" xml:space="preserve"><value>مكتملة</value></data>
+  <data name="Tree.QueueActive" xml:space="preserve"><value>نشطة • {0} ملف الآن</value></data>
+  <data name="Tree.QueueScheduled" xml:space="preserve"><value>مجدولة {0}</value></data>
+  <data name="Tree.Am" xml:space="preserve"><value>ص</value></data>
+  <data name="Tree.Pm" xml:space="preserve"><value>م</value></data>
   <data name="QueueIcon.Yellow" xml:space="preserve"><value>أصفر</value></data>
   <data name="QueueIcon.Green" xml:space="preserve"><value>أخضر</value></data>
   <data name="QueueIcon.ThreeFiles" xml:space="preserve"><value>ثلاثة ملفات</value></data>
@@ -68,4 +77,64 @@
   <data name="Import.ReadFailed" xml:space="preserve"><value>تعذر قراءة الملف. لم تُضف أي مهمة.</value></data>
   <data name="Import.FileFilter" xml:space="preserve"><value>ملفات نصية (*.txt)|*.txt|كل الملفات (*.*)|*.*</value></data>
   <data name="Import.RejectedSummary" xml:space="preserve"><value>رُفضت بعض العناوين. أُضيفت العناوين الأخرى إلى الطابور.</value></data>
+  <data name="Menu.File" xml:space="preserve"><value>ملف</value></data>
+  <data name="Menu.Downloads" xml:space="preserve"><value>التحميلات</value></data>
+  <data name="Menu.View" xml:space="preserve"><value>عرض</value></data>
+  <data name="Menu.Help" xml:space="preserve"><value>مساعدة</value></data>
+  <data name="Shell.AddUrl" xml:space="preserve"><value>إضافة رابط</value></data>
+  <data name="Shell.Resume" xml:space="preserve"><value>استئناف</value></data>
+  <data name="Shell.StopAll" xml:space="preserve"><value>إيقاف الكل</value></data>
+  <data name="Shell.DeleteCompleted" xml:space="preserve"><value>حذف المكتملة</value></data>
+  <data name="Shell.Scheduler" xml:space="preserve"><value>المجدول</value></data>
+  <data name="Shell.StartQueue" xml:space="preserve"><value>بدء القائمة</value></data>
+  <data name="Shell.Options" xml:space="preserve"><value>خيارات</value></data>
+  <data name="Shell.SpeedLabel" xml:space="preserve"><value>سرعة التحميل الكلية</value></data>
+  <data name="Shell.SpeedUnknown" xml:space="preserve"><value>—</value></data>
+  <data name="Shell.Minimize" xml:space="preserve"><value>تصغير</value></data>
+  <data name="Shell.Maximize" xml:space="preserve"><value>تكبير</value></data>
+  <data name="Shell.Restore" xml:space="preserve"><value>استعادة</value></data>
+  <data name="Shell.Close" xml:space="preserve"><value>إغلاق</value></data>
+  <data name="Grid.FileName" xml:space="preserve"><value>اسم الملف</value></data>
+  <data name="Grid.List" xml:space="preserve"><value>القائمة</value></data>
+  <data name="Grid.Size" xml:space="preserve"><value>الحجم</value></data>
+  <data name="Grid.Status" xml:space="preserve"><value>الحالة والتقدم</value></data>
+  <data name="Grid.Remaining" xml:space="preserve"><value>الوقت المتبقي</value></data>
+  <data name="Grid.Speed" xml:space="preserve"><value>سرعة التحميل</value></data>
+  <data name="Grid.LastAttempt" xml:space="preserve"><value>آخر محاولة</value></data>
+  <data name="Grid.Search" xml:space="preserve"><value>ابحث عن ملف</value></data>
+  <data name="Grid.SelectAll" xml:space="preserve"><value>تحديد الكل</value></data>
+  <data name="Grid.ActiveConnections" xml:space="preserve"><value>اتصال نشط</value></data>
+  <data name="Grid.Summary" xml:space="preserve"><value>إجمالي الملفات: {0} ({1} مكتمل • {2} نشط • {3} مجدول • {4} متوقف)</value></data>
+  <data name="Grid.SpeedLimit" xml:space="preserve"><value>محدد السرعة: {0}</value></data>
+  <data name="Grid.Unlimited" xml:space="preserve"><value>غير محدود</value></data>
+  <data name="Grid.FreeSpace" xml:space="preserve"><value>المساحة المتاحة: {0}</value></data>
+  <data name="Grid.Scheduled" xml:space="preserve"><value>مجدول {0}</value></data>
+  <data name="Details.Title" xml:space="preserve"><value>تفاصيل التحميل</value></data>
+  <data name="Details.ResumeSupported" xml:space="preserve"><value>الاستئناف مدعوم</value></data>
+  <data name="Details.Downloaded" xml:space="preserve"><value>الحجم والمُحمّل</value></data>
+  <data name="Details.CurrentSpeed" xml:space="preserve"><value>سرعة النقل الحالية</value></data>
+  <data name="Details.TimeLeft" xml:space="preserve"><value>الوقت المتبقي</value></data>
+  <data name="Details.ConnectionState" xml:space="preserve"><value>حالة الاتصال</value></data>
+  <data name="Details.Overall" xml:space="preserve"><value>التقدم الإجمالي للتحميل</value></data>
+  <data name="Details.KnownSegments" xml:space="preserve"><value>المقاطع المعروفة: {0}</value></data>
+  <data name="Details.SegmentTable" xml:space="preserve"><value>تفاصيل المقاطع ({0})</value></data>
+  <data name="Details.ColumnNumber" xml:space="preserve"><value>#</value></data>
+  <data name="Details.ColumnReceived" xml:space="preserve"><value>المحمّل</value></data>
+  <data name="Details.ColumnPart" xml:space="preserve"><value>تقدم الجزء</value></data>
+  <data name="Details.ColumnState" xml:space="preserve"><value>الحالة</value></data>
+  <data name="Details.TabStatus" xml:space="preserve"><value>حالة التحميل</value></data>
+  <data name="Details.TabLimiter" xml:space="preserve"><value>محدد السرعة</value></data>
+  <data name="Details.TabCompletion" xml:space="preserve"><value>خيارات عند الاكتمال</value></data>
+  <data name="Details.LimiterEnable" xml:space="preserve"><value>تفعيل محدد السرعة لهذا الملف</value></data>
+  <data name="Details.LimiterMax" xml:space="preserve"><value>الحد الأقصى للسرعة:</value></data>
+  <data name="Details.LimiterUnit" xml:space="preserve"><value>MB/s</value></data>
+  <data name="Details.Notify" xml:space="preserve"><value>إظهار إشعار عند اكتمال التحميل</value></data>
+  <data name="Details.OpenFolder" xml:space="preserve"><value>فتح المجلد تلقائياً بعد الاكتمال</value></data>
+  <data name="Details.Shutdown" xml:space="preserve"><value>إيقاف تشغيل الكمبيوتر بعد اكتمال جميع القوائم</value></data>
+  <data name="Details.Hide" xml:space="preserve"><value>إخفاء في الخلفية</value></data>
+  <data name="Details.Pause" xml:space="preserve"><value>إيقاف مؤقت</value></data>
+  <data name="Details.SegmentPending" xml:space="preserve"><value>بالانتظار</value></data>
+  <data name="Details.SegmentActive" xml:space="preserve"><value>قيد الاستلام</value></data>
+  <data name="Details.SegmentComplete" xml:space="preserve"><value>اكتمل</value></data>
+  <data name="Details.SegmentFailed" xml:space="preserve"><value>فشل</value></data>
 </root>

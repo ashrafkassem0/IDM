@@ -1,15 +1,298 @@
 <UserControl x:Class="Idm.App.Views.CategoryTreeView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <TreeView ItemsSource="{Binding Tree}"
-              SelectedItemChanged="OnSelectedItemChanged"
-              VirtualizingPanel.IsVirtualizing="False"
-              Background="{DynamicResource Theme.Surface}"
-              Foreground="{DynamicResource Theme.Text}">
-        <TreeView.ItemTemplate>
-            <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                <TextBlock Text="{Binding Title}" />
-            </HierarchicalDataTemplate>
-        </TreeView.ItemTemplate>
-    </TreeView>
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:Idm.App.Resources"
+             xmlns:vm="clr-namespace:Idm.App.ViewModels">
+    <UserControl.Resources>
+        <DataTemplate x:Key="RowBody">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="Glyph"
+                           Grid.Column="0"
+                           FontFamily="Segoe MDL2 Assets"
+                           FontSize="15"
+                           FontWeight="Normal"
+                           Text="{Binding Icon}"
+                           VerticalAlignment="Center"
+                           Margin="8,0,0,0"
+                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                <TextBlock x:Name="Label"
+                           Grid.Column="1"
+                           Text="{Binding Title}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="Count"
+                           Grid.Column="2"
+                           Text="{Binding CountText}"
+                           FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                           FontSize="12"
+                           FontWeight="Normal"
+                           VerticalAlignment="Center"
+                           Margin="0,0,8,0"
+                           FlowDirection="LeftToRight" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static vm:TreeNodeKind.Unfinished}">
+                    <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Theme.Sky}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static vm:TreeNodeKind.Finished}">
+                    <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Theme.Action}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Theme.Action}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <Style x:Key="RowButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource Theme.TextSecondary}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome"
+                                Background="Transparent"
+                                BorderBrush="Transparent"
+                                BorderThickness="1"
+                                CornerRadius="{DynamicResource Theme.Radius.Card}"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Theme.Card}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Theme.Elevated}" />
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Theme.Border}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Theme.Action}" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CardButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome"
+                                Background="{DynamicResource Theme.Card}"
+                                BorderBrush="{DynamicResource Theme.Border}"
+                                BorderThickness="1"
+                                CornerRadius="{DynamicResource Theme.Radius.Card}"
+                                Padding="8"
+                                SnapsToDevicePixels="True">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock x:Name="Title"
+                                               Text="{Binding Title}"
+                                               FontSize="13"
+                                               FontWeight="Bold"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="Status"
+                                               Text="{Binding StatusText}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource Theme.Sky}"
+                                               Margin="0,2,0,0"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock x:Name="Count"
+                                               Text="{Binding CountText}"
+                                               FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                               FontSize="12"
+                                               VerticalAlignment="Center"
+                                               Margin="8,0,8,0"
+                                               FlowDirection="LeftToRight" />
+                                    <Ellipse x:Name="Dot"
+                                             Width="10"
+                                             Height="10"
+                                             Fill="{DynamicResource Theme.Sky}"
+                                             VerticalAlignment="Center" />
+                                    <TextBlock x:Name="Clock"
+                                               FontFamily="Segoe MDL2 Assets"
+                                               FontSize="14"
+                                               FontWeight="Normal"
+                                               Text="&#xE823;"
+                                               Foreground="{DynamicResource Theme.Indigo}"
+                                               VerticalAlignment="Center"
+                                               Visibility="Collapsed" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Theme.Elevated}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding HasStatus}" Value="False">
+                                <Setter TargetName="Status" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding ShowSkyDot}" Value="False">
+                                <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding ShowClock}" Value="True">
+                                <Setter TargetName="Status" Property="Foreground" Value="{DynamicResource Theme.Indigo}" />
+                                <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+                                <Setter TargetName="Clock" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Theme.Elevated}" />
+                                <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource Theme.Action}" />
+                                <Setter TargetName="Count" Property="Foreground" Value="{DynamicResource Theme.Action}" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ChildHost" TargetType="Border">
+            <Setter Property="Margin" Value="0,4,12,0" />
+            <Setter Property="Padding" Value="0,0,16,0" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Theme.Border}" />
+            <Setter Property="BorderThickness" Value="0,0,1,0" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasChildren}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="NestedRow">
+            <Button Click="OnRowClick"
+                    Style="{StaticResource RowButton}"
+                    Padding="8,4"
+                    Margin="0,4,0,0"
+                    FontSize="12"
+                    HorizontalAlignment="Stretch">
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RowBody}" />
+            </Button>
+        </DataTemplate>
+
+        <DataTemplate x:Key="AllTemplate">
+            <StackPanel>
+                <Button Click="OnRowClick"
+                        Style="{StaticResource RowButton}"
+                        Padding="12,8"
+                        FontSize="13"
+                        FontWeight="Bold">
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RowBody}" />
+                </Button>
+                <Border Style="{StaticResource ChildHost}">
+                    <ItemsControl ItemsSource="{Binding Children}" ItemTemplate="{StaticResource NestedRow}" />
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="StatusTemplate">
+            <Button Click="OnRowClick"
+                    Style="{StaticResource RowButton}"
+                    Padding="12,4"
+                    Margin="0,4,0,0"
+                    FontSize="14">
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RowBody}" />
+            </Button>
+        </DataTemplate>
+
+        <DataTemplate x:Key="CardTemplate">
+            <StackPanel Margin="0,0,0,8">
+                <Button Click="OnRowClick" Style="{StaticResource CardButton}" />
+                <Border Style="{StaticResource ChildHost}">
+                    <ItemsControl ItemsSource="{Binding Children}" ItemTemplate="{StaticResource NestedRow}" />
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Border x:Name="SidebarCard"
+            Padding="12"
+            Background="{DynamicResource Theme.Surface}"
+            BorderBrush="{DynamicResource Theme.Border}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource Theme.Radius.Card}"
+            SnapsToDevicePixels="True">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Background="Transparent">
+            <StackPanel>
+                <Grid Margin="8,0,8,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0"
+                               Text="{loc:Text Key=Tree.Categories}"
+                               FontSize="13"
+                               FontWeight="Bold"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Theme.Text}" />
+                    <TextBlock Grid.Column="1"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="15"
+                               FontWeight="Normal"
+                               Text="&#xE71D;"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Theme.Action}" />
+                </Grid>
+
+                <ContentControl Content="{Binding AllDownloads}" ContentTemplate="{StaticResource AllTemplate}" />
+                <ContentControl Content="{Binding UnfinishedNode}" ContentTemplate="{StaticResource StatusTemplate}" />
+                <ContentControl Content="{Binding FinishedNode}" ContentTemplate="{StaticResource StatusTemplate}" />
+
+                <Border Margin="0,16,0,0"
+                        Padding="0,12,0,0"
+                        BorderBrush="{DynamicResource Theme.Border}"
+                        BorderThickness="0,1,0,0">
+                    <StackPanel>
+                        <Grid Margin="8,0,8,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       Text="{loc:Text Key=Tree.Queues}"
+                                       FontSize="13"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Theme.Text}" />
+                            <TextBlock Grid.Column="1"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="15"
+                                       FontWeight="Normal"
+                                       Text="&#xE734;"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Theme.Indigo}" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding QueueCards}" ItemTemplate="{StaticResource CardTemplate}" />
+                        <ContentControl Content="{Binding GrabberFolder}" ContentTemplate="{StaticResource CardTemplate}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
 </UserControl>

@@ -1,19 +1,498 @@
 <UserControl x:Class="Idm.App.Views.DownloadGridView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:loc="clr-namespace:Idm.App.Resources">
-    <ListView ItemsSource="{Binding Jobs}"
-              SelectedItem="{Binding SelectedItem}"
-              Background="{DynamicResource Theme.Surface}"
-              Foreground="{DynamicResource Theme.Text}">
-        <ListView.View>
-            <GridView>
-                <GridViewColumn Header="{loc:Text Key=Grid.Queue}" DisplayMemberBinding="{Binding QueueIconDescription}" Width="180" />
-                <GridViewColumn Header="{loc:Text Key=Grid.Address}" DisplayMemberBinding="{Binding Url}" Width="420" />
-                <GridViewColumn Header="{loc:Text Key=Grid.State}" DisplayMemberBinding="{Binding StateText}" Width="120" />
-                <GridViewColumn Header="{loc:Text Key=Grid.Received}" DisplayMemberBinding="{Binding ReceivedBytes}" Width="120" />
-                <GridViewColumn Header="{loc:Text Key=Grid.Total}" DisplayMemberBinding="{Binding TotalBytes}" Width="120" />
-            </GridView>
-        </ListView.View>
-    </ListView>
+             xmlns:loc="clr-namespace:Idm.App.Resources"
+             xmlns:local="clr-namespace:Idm.App.Views"
+             xmlns:vm="clr-namespace:Idm.App.ViewModels"
+             HorizontalAlignment="Stretch"
+             VerticalAlignment="Stretch">
+    <UserControl.Resources>
+        <local:ProgressFillConverter x:Key="ProgressFill" />
+        <Style x:Key="GridHeader" TargetType="GridViewColumnHeader">
+            <Setter Property="Background" Value="{DynamicResource Theme.Card}" />
+            <Setter Property="Foreground" Value="{DynamicResource Theme.TextSecondary}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="8,12" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Theme.Border}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GridViewColumnHeader">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SelectHeader" TargetType="GridViewColumnHeader" BasedOn="{StaticResource GridHeader}">
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="0,12" />
+        </Style>
+        <Style x:Key="AttemptHeader" TargetType="GridViewColumnHeader" BasedOn="{StaticResource GridHeader}">
+            <Setter Property="Foreground" Value="{DynamicResource Theme.Action}" />
+        </Style>
+        <Style x:Key="GridRow" TargetType="ListViewItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="0,2" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <Border x:Name="Row"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource Theme.Border}"
+                                BorderThickness="0,0,0,1"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <GridViewRowPresenter VerticalAlignment="Center"
+                                                  Content="{TemplateBinding Content}"
+                                                  Columns="{Binding View.Columns, RelativeSource={RelativeSource AncestorType=ListView}}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.Card}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Theme.Elevated}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Border Background="{DynamicResource Theme.Surface}"
+            BorderBrush="{DynamicResource Theme.Border}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource Theme.Radius.Card}">
+        <DockPanel>
+            <Border DockPanel.Dock="Top"
+                    Background="{DynamicResource Theme.Card}"
+                    BorderBrush="{DynamicResource Theme.Border}"
+                    BorderThickness="0,0,0,1"
+                    Padding="16,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MaxWidth="448" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Padding="8,4">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource Theme.Background}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource Theme.Border}" />
+                                <Setter Property="BorderThickness" Value="1" />
+                                <Setter Property="CornerRadius" Value="{DynamicResource Theme.Radius.Small}" />
+                                <Style.Triggers>
+                                    <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource Theme.Action}" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="14"
+                                       FontWeight="Normal"
+                                       Text="&#xE721;"
+                                       Margin="4,0,8,0"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Theme.TextSecondary}" />
+                            <Grid Grid.Column="1">
+                                <TextBox x:Name="FileSearch"
+                                         Text="{Binding FileNameQuery, UpdateSourceTrigger=PropertyChanged}"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         Padding="0,4"
+                                         VerticalContentAlignment="Center"
+                                         Foreground="{DynamicResource Theme.Text}"
+                                         CaretBrush="{DynamicResource Theme.Text}"
+                                         AutomationProperties.Name="{loc:Text Key=Grid.Search}" />
+                                <TextBlock Text="{loc:Text Key=Grid.Search}"
+                                           IsHitTestVisible="False"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Theme.TextSecondary}"
+                                           FontSize="12">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding FileNameQuery}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                    <Border Grid.Column="2"
+                            Margin="12,0,0,0"
+                            Padding="12,4"
+                            Background="{DynamicResource Theme.SkySoft}"
+                            BorderBrush="{DynamicResource Theme.Border}"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource Theme.Radius.Small}"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="Segoe MDL2 Assets"
+                                       FontSize="12"
+                                       FontWeight="Normal"
+                                       Text="&#xE968;"
+                                       Foreground="{DynamicResource Theme.Sky}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding ConnectionBadgeText}"
+                                       FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource Theme.Sky}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"
+                                       FlowDirection="LeftToRight" />
+                            <TextBlock Text="{loc:Text Key=Grid.ActiveConnections}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource Theme.Sky}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+            <ListView x:Name="JobsList"
+                      ItemsSource="{Binding Jobs}"
+                      SelectedItem="{Binding SelectedItem}"
+                      ItemContainerStyle="{StaticResource GridRow}"
+                      Background="Transparent"
+                      BorderThickness="0"
+                      Foreground="{DynamicResource Theme.Text}"
+                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                      ScrollViewer.VerticalScrollBarVisibility="Auto">
+                <ListView.View>
+                    <GridView ColumnHeaderContainerStyle="{StaticResource GridHeader}" AllowsColumnReorder="False">
+                        <GridViewColumn Width="44">
+                            <GridViewColumn.Header>
+                                <CheckBox x:Name="SelectAllBox"
+                                          IsThreeState="True"
+                                          HorizontalAlignment="Center"
+                                          AutomationProperties.Name="{loc:Text Key=Grid.SelectAll}"
+                                          PreviewMouseLeftButtonDown="OnSelectAllPreview" />
+                            </GridViewColumn.Header>
+                            <GridViewColumn.HeaderContainerStyle>
+                                <Style TargetType="GridViewColumnHeader" BasedOn="{StaticResource SelectHeader}" />
+                            </GridViewColumn.HeaderContainerStyle>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                              HorizontalAlignment="Center"
+                                              Margin="0,8"
+                                              PreviewMouseLeftButtonDown="OnRowCheckPreview" />
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="{loc:Text Key=Grid.FileName}" Width="260">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="8,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0"
+                                                   FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="16"
+                                                   FontWeight="Normal"
+                                                   Text="{Binding FileIcon}"
+                                                   Margin="0,0,8,0"
+                                                   VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Theme.TextSecondary}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding FileKind}" Value="{x:Static vm:FileKind.Compressed}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Theme.Action}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding FileKind}" Value="{x:Static vm:FileKind.Document}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Theme.Amber}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding FileKind}" Value="{x:Static vm:FileKind.Music}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Theme.Action}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding FileKind}" Value="{x:Static vm:FileKind.Program}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Theme.Sky}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding FileKind}" Value="{x:Static vm:FileKind.Video}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Theme.Indigo}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding FileName}"
+                                                   Foreground="{DynamicResource Theme.Text}"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   FlowDirection="LeftToRight" />
+                                    </Grid>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="{loc:Text Key=Grid.List}" Width="140">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding QueueText}" Margin="8,8" FontSize="12" VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource Theme.TextSecondary}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasQueue}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Theme.Sky}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding QueueIsScheduled}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Theme.Indigo}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="{loc:Text Key=Grid.Size}" Width="110">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding SizeText}"
+                                               Margin="8,8"
+                                               FontSize="12"
+                                               FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                               Foreground="{DynamicResource Theme.Text}"
+                                               FlowDirection="LeftToRight"
+                                               VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="{loc:Text Key=Grid.Status}" Width="200">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="8,6">
+                                        <StackPanel x:Name="Active" Visibility="Collapsed">
+                                            <DockPanel LastChildFill="True">
+                                                <TextBlock x:Name="StatusPercent"
+                                                           DockPanel.Dock="Left"
+                                                           Text="{Binding ProgressPercent}"
+                                                           FontSize="12"
+                                                           FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                                           FlowDirection="LeftToRight"
+                                                           Margin="8,0,0,0"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock x:Name="StatusLabel"
+                                                           Text="{Binding StateText}"
+                                                           FontSize="12"
+                                                           FontWeight="Bold"
+                                                           VerticalAlignment="Center" />
+                                            </DockPanel>
+                                            <Grid Width="160" Height="6" Margin="0,4,0,0" HorizontalAlignment="Left">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="{Binding ProgressRatio, Converter={StaticResource ProgressFill}}" />
+                                                    <ColumnDefinition Width="{Binding ProgressRatio, Converter={StaticResource ProgressFill}, ConverterParameter=rest}" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0" CornerRadius="3" Tag="progress-fill">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{DynamicResource Theme.Sky}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding StatusKind}" Value="{x:Static vm:RowStatusKind.Paused}">
+                                                                    <Setter Property="Background" Value="{DynamicResource Theme.Amber}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                </Border>
+                                                <Border Grid.Column="1"
+                                                        Background="{DynamicResource Theme.Background}"
+                                                        CornerRadius="3" />
+                                            </Grid>
+                                        </StackPanel>
+                                        <Border x:Name="Done"
+                                                Tag="completed-badge"
+                                                Visibility="Collapsed"
+                                                BorderThickness="1"
+                                                CornerRadius="{DynamicResource Theme.Radius.Small}"
+                                                Padding="8,2"
+                                                HorizontalAlignment="Left">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{DynamicResource Theme.Elevated}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource Theme.Border}" />
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets"
+                                                           FontSize="12"
+                                                           FontWeight="Normal"
+                                                           Text="&#xE73E;"
+                                                           Margin="0,0,4,0"
+                                                           VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Theme.Action}" />
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding StateText}"
+                                                           FontSize="12"
+                                                           FontWeight="Bold"
+                                                           VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border x:Name="Scheduled"
+                                                Tag="scheduled-badge"
+                                                Visibility="Collapsed"
+                                                BorderThickness="1"
+                                                CornerRadius="{DynamicResource Theme.Radius.Small}"
+                                                Padding="8,2"
+                                                HorizontalAlignment="Left">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{DynamicResource Theme.IndigoSoft}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource Theme.Border}" />
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets"
+                                                           FontSize="12"
+                                                           FontWeight="Normal"
+                                                           Text="&#xE121;"
+                                                           Margin="0,0,4,0"
+                                                           VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Theme.Indigo}" />
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Tag="scheduled-label"
+                                                           Text="{Binding ScheduledText}"
+                                                           FontSize="12"
+                                                           FontWeight="Bold"
+                                                           VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Theme.Indigo}" />
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Border>
+                                        <TextBlock x:Name="Plain"
+                                                   Text="{Binding StateText}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource Theme.TextSecondary}"
+                                                   VerticalAlignment="Center"
+                                                   Visibility="Collapsed" />
+                                    </Grid>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding StatusKind}" Value="{x:Static vm:RowStatusKind.Downloading}">
+                                            <Setter TargetName="Active" Property="Visibility" Value="Visible" />
+                                            <Setter TargetName="StatusLabel" Property="Foreground" Value="{DynamicResource Theme.Sky}" />
+                                            <Setter TargetName="StatusPercent" Property="Foreground" Value="{DynamicResource Theme.Sky}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding StatusKind}" Value="{x:Static vm:RowStatusKind.Paused}">
+                                            <Setter TargetName="Active" Property="Visibility" Value="Visible" />
+                                            <Setter TargetName="StatusLabel" Property="Foreground" Value="{DynamicResource Theme.Amber}" />
+                                            <Setter TargetName="StatusPercent" Property="Foreground" Value="{DynamicResource Theme.Amber}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding StatusKind}" Value="{x:Static vm:RowStatusKind.Completed}">
+                                            <Setter TargetName="Done" Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding StatusKind}" Value="{x:Static vm:RowStatusKind.Scheduled}">
+                                            <Setter TargetName="Scheduled" Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding StatusKind}" Value="{x:Static vm:RowStatusKind.Plain}">
+                                            <Setter TargetName="Plain" Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="{loc:Text Key=Grid.Remaining}" Width="120">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding RemainingText}"
+                                               Margin="8,8"
+                                               FontSize="12"
+                                               FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                               Foreground="{DynamicResource Theme.Text}"
+                                               FlowDirection="LeftToRight"
+                                               VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="{loc:Text Key=Grid.Speed}" Width="130">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding SpeedText}"
+                                               Margin="8,8"
+                                               FontSize="12"
+                                               FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                               FlowDirection="LeftToRight"
+                                               VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource Theme.TextSecondary}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasLiveSpeed}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Theme.Sky}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Header="{loc:Text Key=Grid.LastAttempt}" Width="130">
+                            <GridViewColumn.HeaderContainerStyle>
+                                <Style TargetType="GridViewColumnHeader" BasedOn="{StaticResource AttemptHeader}" />
+                            </GridViewColumn.HeaderContainerStyle>
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding LastAttemptText}"
+                                               Margin="8,8"
+                                               FontSize="12"
+                                               FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                               Foreground="{DynamicResource Theme.TextSecondary}"
+                                               FlowDirection="LeftToRight"
+                                               VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </DockPanel>
+    </Border>
 </UserControl>

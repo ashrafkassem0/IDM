@@ -1,6 +1,11 @@
 ﻿using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shell;
+using System.Windows.Threading;
 using Idm.App.Intake;
 using Idm.App.Resources;
+using Idm.App.Shell;
 using Idm.App.Themes;
 using Idm.App.ViewModels;
 using Idm.App.Views;
@@ -20,18 +25,26 @@ namespace Idm.App;
 /// </summary>
 public partial class MainWindow : Window
 {
+    private readonly DispatcherTimer _speedTimer;
+    private readonly SessionSpeed _speed = new();
     private MainViewModel? _viewModel;
     private DropTargetWindow? _dropTarget;
     private ClipboardWatcher? _clipboard;
     private IRunningTransfer? _engine;
     private PipeServer? _pipe;
     private HttpZipRangeReader? _archiveReader;
+    private DateTime _speedClock;
 
     /// <summary>Creates the window with an empty data context.</summary>
     public MainWindow()
     {
         InitializeComponent();
+        JobsGrid.JobOpened += OnJobOpened;
+        _speedTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _speedTimer.Tick += OnSpeedSample;
         DataContextChanged += OnDataContextChanged;
+        StateChanged += OnWindowStateChanged;
+        Loaded += OnLoaded;
     }
 
     /// <summary>Creates the window and binds it to <paramref name="viewModel"/>.</summary>
@@ -56,6 +69,168 @@ public partial class MainWindow : Window
             _viewModel.Commands.ShowFileInfo = () => ShowFileInfo(IntentSource.Manual);
             _viewModel.ShowDroppedFileInfo = OnDroppedFileInfo;
         }
+
+        _speed.Reset();
+        _speedClock = DateTime.UtcNow;
+        ShowSpeed();
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        _speedClock = DateTime.UtcNow;
+        ApplyWindowState();
+        _speedTimer.Start();
+    }
+
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        ApplyWindowState();
+    }
+
+    private void ApplyWindowState()
+    {
+        var maximized = WindowState == WindowState.Maximized;
+        ShellRoot.Margin = maximized ? new Thickness(7) : new Thickness(0);
+        WindowMaxIcon.Text = maximized ? "\uE923" : "\uE922";
+        WindowMaxButton.ToolTip = UiText.Get(maximized ? "Shell.Restore" : "Shell.Maximize");
+        UpdateCaptionHeight();
+    }
+
+    private void OnHeaderSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Width <= 0 || e.NewSize.Height <= 0)
+        {
+            return;
+        }
+
+        var radius = HeaderShell.CornerRadius.TopLeft;
+        HeaderShell.Clip = new RectangleGeometry(
+            new Rect(0, 0, e.NewSize.Width, e.NewSize.Height),
+            radius,
+            radius);
+    }
+
+    private void OnTitleBandSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateCaptionHeight();
+    }
+
+    private void UpdateCaptionHeight()
+    {
+        if (!IsLoaded || TitleBand.ActualHeight <= 0)
+        {
+            return;
+        }
+
+        var origin = TitleBand.TranslatePoint(new Point(0, 0), this);
+        var caption = origin.Y + TitleBand.ActualHeight;
+        if (!double.IsFinite(caption) || caption <= 0)
+        {
+            return;
+        }
+
+        var chrome = WindowChrome.GetWindowChrome(this);
+        if (chrome is null)
+        {
+            return;
+        }
+
+        chrome.CaptionHeight = caption;
+    }
+
+    private void OnMinimizeWindow(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    private void OnMaximizeWindow(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    }
+
+    private void OnCloseWindow(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
+    private void OnSpeedSample(object? sender, EventArgs e)
+    {
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var elapsed = _speedClock == default ? 0 : (now - _speedClock).TotalSeconds;
+        _speedClock = now;
+        var jobs = _viewModel?.Jobs;
+        if (jobs is null)
+        {
+            _speed.Observe([], elapsed);
+        }
+        else
+        {
+            var observations = new SpeedObservation[jobs.Count];
+            for (var index = 0; index < jobs.Count; index++)
+            {
+                var job = jobs[index];
+                observations[index] = new SpeedObservation(job.Id, job.ReceivedBytes);
+            }
+
+            _speed.Observe(observations, elapsed);
+            _viewModel?.ApplyJobSpeeds(_speed.JobBytesPerSecond);
+        }
+
+        ShowSpeed();
+    }
+
+    private void ShowSpeed()
+    {
+        SpeedValue.Text = _speed.HasSpeed
+            ? SessionSpeed.Format(_speed.BytesPerSecond)
+            : UiText.Get("Shell.SpeedUnknown");
+        DrawSpeed(_speed.Samples);
+    }
+
+    private void DrawSpeed(IReadOnlyList<double> samples)
+    {
+        var width = SpeedPlot.ActualWidth > 0 ? SpeedPlot.ActualWidth : SpeedPlot.Width;
+        var height = SpeedPlot.ActualHeight > 0 ? SpeedPlot.ActualHeight : SpeedPlot.Height;
+        if (samples.Count == 0 || width <= 0 || height <= 0)
+        {
+            SpeedLine.Points = new PointCollection();
+            SpeedDot.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var max = 0d;
+        foreach (var sample in samples)
+        {
+            if (sample > max)
+            {
+                max = sample;
+            }
+        }
+
+        if (max <= 0)
+        {
+            max = 1;
+        }
+
+        var points = new PointCollection(samples.Count);
+        var last = samples.Count - 1;
+        for (var index = 0; index < samples.Count; index++)
+        {
+            var x = last == 0 ? width - 3 : 2 + ((width - 4) * index / last);
+            var y = (height - 3) - (samples[index] / max * (height - 6));
+            points.Add(new Point(x, y));
+        }
+
+        SpeedLine.Points = points;
+        var end = points[^1];
+        Canvas.SetLeft(SpeedDot, end.X - 3);
+        Canvas.SetTop(SpeedDot, end.Y - 3);
+        SpeedDot.Visibility = Visibility.Visible;
     }
 
     /// <summary>The drop target, after the menu has shown it.</summary>
@@ -317,6 +492,51 @@ public partial class MainWindow : Window
         ShowFileInfo(intent.Source, intent.SuggestedFileName);
     }
 
+    private void OnJobOpened(object? sender, JobOpenedEventArgs e)
+    {
+        var model = _viewModel;
+        if (model is null)
+        {
+            return;
+        }
+
+        var item = e.Item;
+        var (job, segments) = model.ReadJob(item.Id);
+        if (job.Id != item.Id)
+        {
+            return;
+        }
+
+        var details = new DownloadDetailsViewModel(item, job, segments, () => model.PauseJob(item.Id));
+        var window = new DownloadDetailsWindow(details)
+        {
+            Owner = this,
+        };
+        CopyTheme(this, window);
+        window.Show();
+    }
+
+    private static void CopyTheme(FrameworkElement source, FrameworkElement target)
+    {
+        foreach (var dictionary in source.Resources.MergedDictionaries)
+        {
+            var uri = dictionary.Source;
+            if (uri is null)
+            {
+                continue;
+            }
+
+            var text = uri.IsAbsoluteUri ? uri.AbsoluteUri : uri.OriginalString;
+            if (!text.EndsWith("Light.xaml", StringComparison.OrdinalIgnoreCase)
+                && !text.EndsWith("Dark.xaml", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            target.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = uri });
+        }
+    }
+
     private void ShowFileInfo()
     {
         ShowFileInfo(IntentSource.Manual);
@@ -364,6 +584,7 @@ public partial class MainWindow : Window
     /// <inheritdoc />
     protected override void OnClosed(EventArgs e)
     {
+        _speedTimer.Stop();
         _clipboard?.Dispose();
         _clipboard = null;
         _dropTarget?.ForceClose();

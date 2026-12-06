@@ -27,6 +27,15 @@
   <data name="Grid.Received" xml:space="preserve"><value>Received</value></data>
   <data name="Grid.Total" xml:space="preserve"><value>Total</value></data>
   <data name="Tree.GrabberProjects" xml:space="preserve"><value>Grabber projects</value></data>
+  <data name="Tree.Categories" xml:space="preserve"><value>Categories</value></data>
+  <data name="Tree.Queues" xml:space="preserve"><value>Queues</value></data>
+  <data name="Tree.All" xml:space="preserve"><value>All downloads</value></data>
+  <data name="Tree.Unfinished" xml:space="preserve"><value>Unfinished</value></data>
+  <data name="Tree.Finished" xml:space="preserve"><value>Finished</value></data>
+  <data name="Tree.QueueActive" xml:space="preserve"><value>Active • {0} files now</value></data>
+  <data name="Tree.QueueScheduled" xml:space="preserve"><value>Scheduled {0}</value></data>
+  <data name="Tree.Am" xml:space="preserve"><value>AM</value></data>
+  <data name="Tree.Pm" xml:space="preserve"><value>PM</value></data>
   <data name="QueueIcon.Yellow" xml:space="preserve"><value>yellow</value></data>
   <data name="QueueIcon.Green" xml:space="preserve"><value>green</value></data>
   <data name="QueueIcon.ThreeFiles" xml:space="preserve"><value>three files</value></data>
@@ -68,5 +77,65 @@
   <data name="Import.ReadFailed" xml:space="preserve"><value>The file could not be read. No downloads were added.</value></data>
   <data name="Import.FileFilter" xml:space="preserve"><value>Text files (*.txt)|*.txt|All files (*.*)|*.*</value></data>
   <data name="Import.RejectedSummary" xml:space="preserve"><value>Some addresses were rejected. The other addresses were added to the queue.</value></data>
+  <data name="Menu.File" xml:space="preserve"><value>File</value></data>
+  <data name="Menu.Downloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="Menu.View" xml:space="preserve"><value>View</value></data>
+  <data name="Menu.Help" xml:space="preserve"><value>Help</value></data>
+  <data name="Shell.AddUrl" xml:space="preserve"><value>Add URL</value></data>
+  <data name="Shell.Resume" xml:space="preserve"><value>Resume</value></data>
+  <data name="Shell.StopAll" xml:space="preserve"><value>Stop all</value></data>
+  <data name="Shell.DeleteCompleted" xml:space="preserve"><value>Delete completed</value></data>
+  <data name="Shell.Scheduler" xml:space="preserve"><value>Scheduler</value></data>
+  <data name="Shell.StartQueue" xml:space="preserve"><value>Start queue</value></data>
+  <data name="Shell.Options" xml:space="preserve"><value>Options</value></data>
+  <data name="Shell.SpeedLabel" xml:space="preserve"><value>Total download speed</value></data>
+  <data name="Shell.SpeedUnknown" xml:space="preserve"><value>—</value></data>
+  <data name="Shell.Minimize" xml:space="preserve"><value>Minimize</value></data>
+  <data name="Shell.Maximize" xml:space="preserve"><value>Maximize</value></data>
+  <data name="Shell.Restore" xml:space="preserve"><value>Restore</value></data>
+  <data name="Shell.Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Grid.FileName" xml:space="preserve"><value>File name</value></data>
+  <data name="Grid.List" xml:space="preserve"><value>Queue</value></data>
+  <data name="Grid.Size" xml:space="preserve"><value>Size</value></data>
+  <data name="Grid.Status" xml:space="preserve"><value>Status and progress</value></data>
+  <data name="Grid.Remaining" xml:space="preserve"><value>Time left</value></data>
+  <data name="Grid.Speed" xml:space="preserve"><value>Download speed</value></data>
+  <data name="Grid.LastAttempt" xml:space="preserve"><value>Last try</value></data>
+  <data name="Grid.Search" xml:space="preserve"><value>Search for a file</value></data>
+  <data name="Grid.SelectAll" xml:space="preserve"><value>Select all</value></data>
+  <data name="Grid.ActiveConnections" xml:space="preserve"><value>Active connections</value></data>
+  <data name="Grid.Summary" xml:space="preserve"><value>Files: {0} ({1} completed • {2} active • {3} scheduled • {4} paused)</value></data>
+  <data name="Grid.SpeedLimit" xml:space="preserve"><value>Speed limit: {0}</value></data>
+  <data name="Grid.Unlimited" xml:space="preserve"><value>Unlimited</value></data>
+  <data name="Grid.FreeSpace" xml:space="preserve"><value>Free space: {0}</value></data>
+  <data name="Grid.Scheduled" xml:space="preserve"><value>Scheduled {0}</value></data>
+  <data name="Details.Title" xml:space="preserve"><value>Download details</value></data>
+  <data name="Details.ResumeSupported" xml:space="preserve"><value>Resume is supported</value></data>
+  <data name="Details.Downloaded" xml:space="preserve"><value>Downloaded of size</value></data>
+  <data name="Details.CurrentSpeed" xml:space="preserve"><value>Current transfer speed</value></data>
+  <data name="Details.TimeLeft" xml:space="preserve"><value>Time left</value></data>
+  <data name="Details.ConnectionState" xml:space="preserve"><value>Connection state</value></data>
+  <data name="Details.Overall" xml:space="preserve"><value>Overall download progress</value></data>
+  <data name="Details.KnownSegments" xml:space="preserve"><value>Known segments: {0}</value></data>
+  <data name="Details.SegmentTable" xml:space="preserve"><value>Segment details ({0})</value></data>
+  <data name="Details.ColumnNumber" xml:space="preserve"><value>#</value></data>
+  <data name="Details.ColumnReceived" xml:space="preserve"><value>Downloaded</value></data>
+  <data name="Details.ColumnPart" xml:space="preserve"><value>Part progress</value></data>
+  <data name="Details.ColumnState" xml:space="preserve"><value>State</value></data>
+  <data name="Details.TabStatus" xml:space="preserve"><value>Download status</value></data>
+  <data name="Details.TabLimiter" xml:space="preserve"><value>Speed limiter</value></data>
+  <data name="Details.TabCompletion" xml:space="preserve"><value>On completion</value></data>
+  <data name="Details.LimiterEnable" xml:space="preserve"><value>Limit speed for this file</value></data>
+  <data name="Details.LimiterMax" xml:space="preserve"><value>Maximum speed:</value></data>
+  <data name="Details.LimiterUnit" xml:space="preserve"><value>MB/s</value></data>
+  <data name="Details.Notify" xml:space="preserve"><value>Show a notice when the download finishes</value></data>
+  <data name="Details.OpenFolder" xml:space="preserve"><value>Open the folder when the download finishes</value></data>
+  <data name="Details.Shutdown" xml:space="preserve"><value>Shut down the computer when every list finishes</value></data>
+  <data name="Details.Hide" xml:space="preserve"><value>Hide in the background</value></data>
+  <data name="Details.Pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="Details.SegmentPending" xml:space="preserve"><value>Waiting</value></data>
+  <data name="Details.SegmentActive" xml:space="preserve"><value>Receiving</value></data>
+  <data name="Details.SegmentComplete" xml:space="preserve"><value>Finished</value></data>
+  <data name="Details.SegmentFailed" xml:space="preserve"><value>Failed</value></data>
   <data name="Fallback.EnglishOnly" xml:space="preserve"><value>Fixed English message</value><comment>Arabic omits this key so the UI can fall back to English.</comment></data>
 </root>

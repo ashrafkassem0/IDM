@@ -58,6 +58,12 @@ public sealed class ThemeTests : IDisposable
         RunOnSta(AssertDarkContrast);
     }
 
+    [Fact]
+    public void LightTextOnPrimarySurfaceMeetsContrast()
+    {
+        RunOnSta(AssertLightContrast);
+    }
+
     private static void SwitchThemeWhileRunning()
     {
         var worker = new RunningJob();
@@ -128,6 +134,18 @@ public sealed class ThemeTests : IDisposable
         var contrast = ContrastRatio(textLuminance, surfaceLuminance);
 
         Assert.True(textLuminance > surfaceLuminance);
+        Assert.True(
+            contrast >= 4.5,
+            string.Create(CultureInfo.InvariantCulture, $"Contrast was {contrast:0.00}."));
+    }
+
+    private static void AssertLightContrast()
+    {
+        var resources = new ResourceDictionary();
+        ThemeService.Apply(resources, AppTheme.Light);
+        var text = Assert.IsType<SolidColorBrush>(resources[ThemeKeys.Text]).Color;
+        var surface = Assert.IsType<SolidColorBrush>(resources[ThemeKeys.Surface]).Color;
+        var contrast = ContrastRatio(RelativeLuminance(text), RelativeLuminance(surface));
         Assert.True(
             contrast >= 4.5,
             string.Create(CultureInfo.InvariantCulture, $"Contrast was {contrast:0.00}."));

@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:loc="clr-namespace:Idm.App.Resources"
         xmlns:vm="clr-namespace:Idm.App.ViewModels"
         xmlns:views="clr-namespace:Idm.App.Views"
@@ -11,34 +12,484 @@
         Title="{loc:Text Key=App.Title}"
         Language="ar"
         FlowDirection="RightToLeft"
-        Height="450" Width="800"
+        FontFamily="Cairo, Segoe UI"
+        FontSize="14"
+        Height="680" Width="1080"
+        MinHeight="480" MinWidth="760"
+        WindowStyle="None"
+        ResizeMode="CanResize"
         AllowDrop="True"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
         DragOver="OnDragOver"
         Drop="OnDrop"
-        Background="{DynamicResource Theme.Surface}"
+        Background="{DynamicResource Theme.Background}"
         Foreground="{DynamicResource Theme.Text}">
-    <DockPanel>
-        <Menu DockPanel.Dock="Top">
-            <MenuItem Header="{loc:Text Key=Menu.Tasks}">
-                <MenuItem Header="{loc:Text Key=Menu.Import}">
-                    <MenuItem Header="{loc:Text Key=Menu.ImportTextFile}" Click="OnImportTextFile" />
-                </MenuItem>
-                <MenuItem Header="{loc:Text Key=Menu.ShowDropTarget}" Click="OnShowDropTarget" />
-            </MenuItem>
-        </Menu>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8">
-            <Button Content="{loc:Text Key=Main.Add}" Click="OnAddUrl" Margin="0,0,8,0" Padding="12,4" />
-            <Button Content="{loc:Text Key=Main.Start}" Command="{Binding Commands.Start}" Margin="0,0,8,0" Padding="12,4" />
-            <Button Content="{loc:Text Key=Main.Stop}" Command="{Binding Commands.Stop}" Margin="0,0,8,0" Padding="12,4" />
-            <Button Content="{loc:Text Key=Main.Delete}" Command="{Binding Commands.Delete}" Padding="12,4" />
-        </StackPanel>
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="240" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <views:CategoryTreeView Grid.Column="0" />
-            <views:DownloadGridView Grid.Column="1" />
-        </Grid>
-    </DockPanel>
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="48"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="ChromeButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="{DynamicResource Theme.Radius.Small}"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CommandButton" TargetType="Button" BasedOn="{StaticResource ChromeButton}">
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Theme.Elevated}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="AddUrlButton" TargetType="Button" BasedOn="{StaticResource ChromeButton}">
+            <Setter Property="Background" Value="{DynamicResource Theme.Action}" />
+            <Setter Property="Foreground" Value="{DynamicResource Theme.ActionInk}" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="FontSize" Value="13" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Theme.ActionHover}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CaptionButton" TargetType="Button" BasedOn="{StaticResource ChromeButton}">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Foreground" Value="{DynamicResource Theme.TextSecondary}" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Theme.Elevated}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CloseButton" TargetType="Button" BasedOn="{StaticResource ChromeButton}">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Foreground" Value="{DynamicResource Theme.TextSecondary}" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Theme.DangerSoft}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Theme.Danger}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="Menu">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Theme.TextSecondary}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Menu">
+                        <ItemsPresenter />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="MenuItem">
+            <Setter Property="Foreground" Value="{DynamicResource Theme.TextSecondary}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="Item"
+                                Background="Transparent"
+                                CornerRadius="{DynamicResource Theme.Radius.Small}"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <Grid>
+                                <ContentPresenter ContentSource="Header"
+                                                  RecognizesAccessKey="True"
+                                                  VerticalAlignment="Center" />
+                                <Popup x:Name="PART_Popup"
+                                       Placement="Bottom"
+                                       PlacementTarget="{Binding ElementName=Item}"
+                                       IsOpen="{TemplateBinding IsSubmenuOpen}"
+                                       AllowsTransparency="True"
+                                       Focusable="False"
+                                       PopupAnimation="Fade">
+                                    <Border Background="{DynamicResource Theme.Card}"
+                                            BorderBrush="{DynamicResource Theme.Border}"
+                                            BorderThickness="1"
+                                            CornerRadius="{DynamicResource Theme.Radius.Small}"
+                                            Padding="4"
+                                            MinWidth="180">
+                                        <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Role" Value="SubmenuHeader">
+                                <Setter TargetName="PART_Popup" Property="Placement" Value="Left" />
+                            </Trigger>
+                            <Trigger Property="Role" Value="TopLevelItem">
+                                <Setter TargetName="PART_Popup" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                            <Trigger Property="Role" Value="SubmenuItem">
+                                <Setter TargetName="PART_Popup" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Item" Property="Background" Value="{DynamicResource Theme.Elevated}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Theme.Text}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Border x:Name="ShellRoot" Padding="12">
+        <DockPanel>
+            <Border x:Name="HeaderShell"
+                    DockPanel.Dock="Top"
+                    Margin="0,0,0,12"
+                    Background="{DynamicResource Theme.Surface}"
+                    BorderBrush="{DynamicResource Theme.Border}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource Theme.Radius.Card}"
+                    SizeChanged="OnHeaderSizeChanged">
+                <DockPanel>
+                    <Border x:Name="TitleBand"
+                            DockPanel.Dock="Top"
+                            Background="{DynamicResource Theme.Card}"
+                            BorderBrush="{DynamicResource Theme.Border}"
+                            BorderThickness="0,0,0,1"
+                            SizeChanged="OnTitleBandSizeChanged">
+                        <Grid Height="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <Border Width="32"
+                                        Height="32"
+                                        Margin="0,0,8,0"
+                                        CornerRadius="{DynamicResource Theme.Radius.Small}"
+                                        Background="{DynamicResource Theme.Action}"
+                                        VerticalAlignment="Center">
+                                    <Path Width="14"
+                                          Height="14"
+                                          Stretch="Uniform"
+                                          Fill="{DynamicResource Theme.ActionInk}"
+                                          Data="M8,0 L3,8 L6.2,8 L4.5,14 L11,6 L7.2,6 Z" />
+                                </Border>
+                                <TextBlock Text="{loc:Text Key=App.Title}"
+                                           FontSize="15"
+                                           FontWeight="Bold"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Theme.Text}" />
+                                <Border Width="1" Height="20" Margin="12,0" Background="{DynamicResource Theme.Border}" />
+                                <Menu VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                    <MenuItem Header="{loc:Text Key=Menu.Tasks}" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                                    <MenuItem Header="{loc:Text Key=Menu.File}" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                        <MenuItem Header="{loc:Text Key=Menu.Import}">
+                                            <MenuItem Header="{loc:Text Key=Menu.ImportTextFile}" Click="OnImportTextFile" />
+                                        </MenuItem>
+                                    </MenuItem>
+                                    <MenuItem Header="{loc:Text Key=Menu.Downloads}" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                                    <MenuItem Header="{loc:Text Key=Menu.View}" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                        <MenuItem Header="{loc:Text Key=Menu.ShowDropTarget}" Click="OnShowDropTarget" />
+                                    </MenuItem>
+                                    <MenuItem Header="{loc:Text Key=Menu.Help}" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                                </Menu>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,8,0">
+                                <Button Content="&#xE921;"
+                                        Style="{StaticResource CaptionButton}"
+                                        ToolTip="{loc:Text Key=Shell.Minimize}"
+                                        Click="OnMinimizeWindow"
+                                        shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                                <Button x:Name="WindowMaxButton"
+                                        Style="{StaticResource CaptionButton}"
+                                        ToolTip="{loc:Text Key=Shell.Maximize}"
+                                        Click="OnMaximizeWindow"
+                                        shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                    <TextBlock x:Name="WindowMaxIcon"
+                                               FontFamily="Segoe MDL2 Assets"
+                                               FontSize="12"
+                                               Text="&#xE922;" />
+                                </Button>
+                                <Button Content="&#xE8BB;"
+                                        Style="{StaticResource CloseButton}"
+                                        ToolTip="{loc:Text Key=Shell.Close}"
+                                        Click="OnCloseWindow"
+                                        shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Border BorderBrush="{DynamicResource Theme.Border}" BorderThickness="0" Padding="8,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource AddUrlButton}" Margin="4" Click="OnAddUrl">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets"
+                                                   FontSize="14"
+                                                   FontWeight="Normal"
+                                                   Text="&#xE71B;"
+                                                   Margin="0,0,8,0"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{loc:Text Key=Shell.AddUrl}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Border Background="{DynamicResource Theme.Card}"
+                                        BorderBrush="{DynamicResource Theme.Border}"
+                                        BorderThickness="1"
+                                        CornerRadius="{DynamicResource Theme.Radius.Card}"
+                                        Padding="4"
+                                        Margin="4"
+                                        VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Style="{StaticResource CommandButton}" Command="{Binding Commands.Start}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets"
+                                                           FontSize="14"
+                                                           FontWeight="Normal"
+                                                           Foreground="{DynamicResource Theme.Sky}"
+                                                           Text="&#xE768;"
+                                                           Margin="0,0,6,0"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Text="{loc:Text Key=Shell.Resume}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource CommandButton}" Command="{Binding Commands.Stop}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets"
+                                                           FontSize="14"
+                                                           FontWeight="Normal"
+                                                           Foreground="{DynamicResource Theme.Amber}"
+                                                           Text="&#xE769;"
+                                                           Margin="0,0,6,0"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Text="{loc:Text Key=Main.Stop}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource CommandButton}" IsEnabled="False">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets"
+                                                           FontSize="14"
+                                                           FontWeight="Normal"
+                                                           Foreground="{DynamicResource Theme.Danger}"
+                                                           Text="&#xE71A;"
+                                                           Margin="0,0,6,0"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Text="{loc:Text Key=Shell.StopAll}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{DynamicResource Theme.Card}"
+                                        BorderBrush="{DynamicResource Theme.Border}"
+                                        BorderThickness="1"
+                                        CornerRadius="{DynamicResource Theme.Radius.Card}"
+                                        Padding="4"
+                                        Margin="4"
+                                        VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Style="{StaticResource CommandButton}" Command="{Binding Commands.Delete}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets"
+                                                           FontSize="14"
+                                                           FontWeight="Normal"
+                                                           Foreground="{DynamicResource Theme.Danger}"
+                                                           Text="&#xE74D;"
+                                                           Margin="0,0,6,0"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Text="{loc:Text Key=Main.Delete}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource CommandButton}" IsEnabled="False">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets"
+                                                           FontSize="14"
+                                                           FontWeight="Normal"
+                                                           Foreground="{DynamicResource Theme.TextSecondary}"
+                                                           Text="&#xE74D;"
+                                                           Margin="0,0,6,0"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Text="{loc:Text Key=Shell.DeleteCompleted}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{DynamicResource Theme.Card}"
+                                        BorderBrush="{DynamicResource Theme.Border}"
+                                        BorderThickness="1"
+                                        CornerRadius="{DynamicResource Theme.Radius.Card}"
+                                        Padding="4"
+                                        Margin="4"
+                                        VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Style="{StaticResource CommandButton}" IsEnabled="False">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets"
+                                                           FontSize="14"
+                                                           FontWeight="Normal"
+                                                           Foreground="{DynamicResource Theme.Indigo}"
+                                                           Text="&#xE823;"
+                                                           Margin="0,0,6,0"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Text="{loc:Text Key=Shell.Scheduler}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource CommandButton}" IsEnabled="False">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets"
+                                                           FontSize="14"
+                                                           FontWeight="Normal"
+                                                           Foreground="{DynamicResource Theme.Sky}"
+                                                           Text="&#xE768;"
+                                                           Margin="0,0,6,0"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Text="{loc:Text Key=Shell.StartQueue}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Style="{StaticResource CommandButton}" IsEnabled="False">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets"
+                                                           FontSize="14"
+                                                           FontWeight="Normal"
+                                                           Foreground="{DynamicResource Theme.TextSecondary}"
+                                                           Text="&#xE713;"
+                                                           Margin="0,0,6,0"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Text="{loc:Text Key=Shell.Options}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                            </WrapPanel>
+                            <Border Grid.Column="1"
+                                    Margin="12,4,4,4"
+                                    Padding="12,4"
+                                    VerticalAlignment="Center"
+                                    Background="{DynamicResource Theme.Card}"
+                                    BorderBrush="{DynamicResource Theme.Border}"
+                                    BorderThickness="1"
+                                    CornerRadius="{DynamicResource Theme.Radius.Card}">
+                                <StackPanel Orientation="Horizontal">
+                                    <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{loc:Text Key=Shell.SpeedLabel}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource Theme.TextSecondary}" />
+                                        <TextBlock x:Name="SpeedValue"
+                                                   Text="{loc:Text Key=Shell.SpeedUnknown}"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Theme.Sky}"
+                                                   FlowDirection="LeftToRight" />
+                                    </StackPanel>
+                                    <Canvas x:Name="SpeedPlot" Width="88" Height="28" FlowDirection="LeftToRight" VerticalAlignment="Center">
+                                        <Polyline x:Name="SpeedLine"
+                                                  Stroke="{DynamicResource Theme.Sky}"
+                                                  StrokeThickness="2"
+                                                  StrokeLineJoin="Round"
+                                                  StrokeStartLineCap="Round"
+                                                  StrokeEndLineCap="Round" />
+                                        <Ellipse x:Name="SpeedDot"
+                                                 Width="6"
+                                                 Height="6"
+                                                 Fill="{DynamicResource Theme.Action}"
+                                                 Visibility="Collapsed" />
+                                    </Canvas>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </DockPanel>
+            </Border>
+            <Border x:Name="StatusFooter"
+                    DockPanel.Dock="Bottom"
+                    Margin="0,12,0,0"
+                    Padding="16,8"
+                    Background="{DynamicResource Theme.Surface}"
+                    BorderBrush="{DynamicResource Theme.Border}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource Theme.Radius.Card}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding VisibleSummary}"
+                               FontSize="12"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Theme.Text}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SpeedLimitText}"
+                                   FontSize="12"
+                                   Margin="0,0,16,0"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Theme.TextSecondary}" />
+                        <TextBlock Text="{Binding FreeSpaceText}"
+                                   FontSize="12"
+                                   FontFamily="Cascadia Mono, Consolas, Segoe UI"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Theme.Action}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="260" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <views:CategoryTreeView Grid.Column="0" />
+                <views:DownloadGridView x:Name="JobsGrid" Grid.Column="2" />
+            </Grid>
+        </DockPanel>
+    </Border>
 </Window>
