@@ -59,4 +59,13 @@
   <data name="Menu.ShowDropTarget" xml:space="preserve"><value>إظهار هدف الإفلات</value></data>
   <data name="DropTarget.Title" xml:space="preserve"><value>هدف الإفلات</value></data>
   <data name="DropTarget.Hint" xml:space="preserve"><value>أفلت الرابط هنا</value></data>
+  <data name="Menu.Import" xml:space="preserve"><value>استيراد</value></data>
+  <data name="Menu.ImportTextFile" xml:space="preserve"><value>من ملف نصي</value></data>
+  <data name="Import.Title" xml:space="preserve"><value>استيراد من ملف نصي</value></data>
+  <data name="Import.Hint" xml:space="preserve"><value>راجع العناوين. يمكنك تعديل سطر أو حذفه قبل الإضافة.</value></data>
+  <data name="Import.Add" xml:space="preserve"><value>إضافة</value></data>
+  <data name="Import.Delete" xml:space="preserve"><value>حذف</value></data>
+  <data name="Import.ReadFailed" xml:space="preserve"><value>تعذر قراءة الملف. لم تُضف أي مهمة.</value></data>
+  <data name="Import.FileFilter" xml:space="preserve"><value>ملفات نصية (*.txt)|*.txt|كل الملفات (*.*)|*.*</value></data>
+  <data name="Import.RejectedSummary" xml:space="preserve"><value>رُفضت بعض العناوين. أُضيفت العناوين الأخرى إلى الطابور.</value></data>
 </root>

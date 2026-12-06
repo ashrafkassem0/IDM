@@ -150,8 +150,8 @@ public sealed class MainViewModel : ObservableObject
     public bool HasQueues => _queues.Count > 0;
 
     /// <summary>
-    /// Called for each dropped address when silent mode is off.
-    /// The owner opens the file-info dialog. A rejected line never reaches this callback.
+    /// Called for each accepted drop or clipboard address when silent mode is off.
+    /// The owner opens the file-info dialog. A rejected address never reaches this callback.
     /// </summary>
     public Action<DownloadIntent>? ShowDroppedFileInfo { get; set; }
 
@@ -199,6 +199,67 @@ public sealed class MainViewModel : ObservableObject
         foreach (var intent in dialogs)
         {
             showFileInfo(intent);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Opens the add-download path for one clipboard intent.
+    /// The address is checked with <see cref="AddDownloadHandler"/>, the same path as Add URL.
+    /// Silent mode saves it. Otherwise <see cref="ShowDroppedFileInfo"/> is called.
+    /// A rejected address does not insert a row and does not open a dialog.
+    /// </summary>
+    public void AcceptClipboardIntent(DownloadIntent intent)
+    {
+        ArgumentNullException.ThrowIfNull(intent);
+        var decision = new AddDownloadHandler(_repository).Evaluate(intent, _silentMode);
+        if (!decision.Succeeded || decision.Intent is null || decision.Dialogs is null)
+        {
+            return;
+        }
+
+        if (!decision.Dialogs.ShowFileInfo)
+        {
+            CompleteSilentAdd(decision.Intent.Url, decision.Intent.Source);
+            return;
+        }
+
+        ShowDroppedFileInfo?.Invoke(decision.Intent);
+    }
+
+    /// <summary>
+    /// Builds the text-file review. Confirm records the remaining lines and does not insert a row.
+    /// The queue list is the one loaded for this window.
+    /// </summary>
+    public ImportUrlsViewModel CreateTextImport(IReadOnlyList<string> addresses)
+    {
+        ArgumentNullException.ThrowIfNull(addresses);
+        return new ImportUrlsViewModel(addresses, _queues);
+    }
+
+    /// <summary>
+    /// Adds a confirmed batch to <paramref name="queueId"/> through <see cref="BatchAddHandler"/>.
+    /// Each address is checked as <see cref="IntentSource.Batch"/>. A rejected address stays on the
+    /// result and does not stop the others. Transfer is not started, even though a single add would
+    /// start immediately. This method does not open the import window.
+    /// </summary>
+    public BatchAddResult AcceptImportedAddresses(IReadOnlyList<string> addresses, Guid? queueId)
+    {
+        ArgumentNullException.ThrowIfNull(addresses);
+        if (!CanShowDownloadInfo)
+        {
+            return new BatchAddResult(immediateStartRequested: true, [], []);
+        }
+
+        var result = new BatchAddHandler(_repository).Add(
+            addresses,
+            queueId,
+            _categories,
+            startImmediately: true);
+        foreach (var job in result.Jobs)
+        {
+            ShowSavedJob(job);
         }
 
         return result;

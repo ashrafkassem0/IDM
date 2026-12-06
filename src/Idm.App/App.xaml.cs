@@ -3,6 +3,7 @@ using System.Windows;
 using Idm.App.Resources;
 using Idm.App.Themes;
 using Idm.Application.Settings;
+using Idm.Domain.Settings;
 using Idm.Infrastructure.Persistence;
 using Idm.Infrastructure.SingleInstance;
 
@@ -79,18 +80,20 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        ApplySavedTheme();
+        var settings = LoadSettings();
+        ThemeService.Apply(Current.Resources, settings.Theme);
         var window = new MainWindow();
         MainWindow = window;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         window.Show();
+        window.ApplyCaptureSettings(settings);
     }
 
-    private void ApplySavedTheme()
+    private static AppSettings LoadSettings()
     {
         using var database = new IdmDb(SettingsDatabasePath());
         ISettingsStore store = new SqliteSettingsStore(database);
-        ThemeService.ApplyAtStartup(Current.Resources, store);
+        return store.Load();
     }
 
     private static string SettingsDatabasePath()
