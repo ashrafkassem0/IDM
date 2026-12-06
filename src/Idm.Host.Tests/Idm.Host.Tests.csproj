@@ -19,4 +19,10 @@
         <ProjectReference Include="..\Idm.Host\Idm.Host.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <None Update="Fixtures\*.json">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
+
 </Project>

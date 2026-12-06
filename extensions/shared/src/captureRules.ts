@@ -5,6 +5,8 @@ import { isWatchedUrl } from "./intake.js";
 
 export const GetSettingsCommand = "GetSettings";
 
+export const PageRequestHeaderCommand = "PageRequestHeader";
+
 export const DefaultForceKey = "Ctrl";
 
 export const DefaultPreventKey = "Alt";

@@ -19,7 +19,7 @@ public class NativeHostTests
         var host = new NativeHost((command, _) =>
             throw new InvalidOperationException($"The host sent {command.Type} for an invalid address."));
 
-        using var input = Frame($"{{\"url\":\"{InvalidCdnAddress}\"}}");
+        using var input = Frame($"{{\"url\":\"{InvalidCdnAddress}\",\"source\":\"BrowserClick\"}}");
         using var output = new MemoryStream();
         await host.RunAsync(input, output);
 
@@ -50,7 +50,7 @@ public class NativeHostTests
             return Task.FromResult(PipeReply.Success("{\"ok\":true}"));
         });
 
-        using var input = Frame($"{{\"url\":\"{DownloadUrl}\"}}");
+        using var input = Frame($"{{\"url\":\"{DownloadUrl}\",\"source\":\"BrowserClick\"}}");
         using var output = new MemoryStream();
         await host.RunAsync(input, output);
 
@@ -65,6 +65,44 @@ public class NativeHostTests
         Assert.Equal("true", reply.Fields["ok"]);
         Assert.False(reply.Fields.ContainsKey("error"));
         AssertHostDoesNotOpenTheNetwork();
+    }
+
+    [Fact(Timeout = 5_000)]
+    public async Task UnknownSourceRepliesWithErrorAndDoesNotConnect()
+    {
+        var host = new NativeHost((_, _) =>
+            throw new InvalidOperationException("An unknown source must not be sent."));
+
+        using var input = Frame("""{"url":"https://example.com/a.bin","source":"Sidebar"}""");
+        using var output = new MemoryStream();
+        await host.RunAsync(input, output);
+
+        output.Position = 0;
+        var read = NativeMessageFraming.Read(output);
+        Assert.True(read.Succeeded, read.Error);
+        var reply = read.Message;
+        Assert.NotNull(reply);
+        Assert.Equal("false", reply.Fields["ok"]);
+        Assert.Equal(BrowserIntentMapper.UnknownSourceError, reply.Fields["error"]);
+    }
+
+    [Fact(Timeout = 5_000)]
+    public async Task MissingUrlRepliesWithErrorAndDoesNotConnect()
+    {
+        var host = new NativeHost((_, _) =>
+            throw new InvalidOperationException("A message without a url must not be sent."));
+
+        using var input = Frame("""{"source":"BrowserClick"}""");
+        using var output = new MemoryStream();
+        await host.RunAsync(input, output);
+
+        output.Position = 0;
+        var read = NativeMessageFraming.Read(output);
+        Assert.True(read.Succeeded, read.Error);
+        var reply = read.Message;
+        Assert.NotNull(reply);
+        Assert.Equal("false", reply.Fields["ok"]);
+        Assert.Equal(BrowserIntentMapper.MissingUrlError, reply.Fields["error"]);
     }
 
     [Fact]

@@ -2,7 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Idm.Application.Intake;
 using Idm.Application.Ipc;
-using Idm.Domain.Intake;
 using Idm.Infrastructure.Ipc;
 using Idm.Infrastructure.SingleInstance;
 
@@ -12,6 +11,7 @@ namespace Idm.Host;
 /// Translates a Chrome native-messaging session into <see cref="AddDownload"/> pipe commands.
 /// <see cref="GetSettingsHandler.CommandName"/> is answered from settings and is not sent on the pipe.
 /// This process does not download the file and does not open an HTTP client for the address.
+/// A browser message is accepted through <see cref="BrowserIntentMapper"/> before the address is checked.
 /// An address rejected by <see cref="IntentValidator"/> is answered with an error and is not sent.
 /// </summary>
 public sealed class NativeHost
@@ -108,8 +108,13 @@ public sealed class NativeHost
                 snapshot.PreventKey);
         }
 
-        var address = message.TryGetString("url", out var url) ? url : string.Empty;
-        var validation = IntentValidator.Validate(new DownloadIntent(address, IntentSource.BrowserClick));
+        var mapped = BrowserIntentMapper.Map(message);
+        if (!mapped.Succeeded || mapped.Intent is null)
+        {
+            return ErrorReply(mapped.Error ?? BrowserIntentMapper.NotAnObjectError);
+        }
+
+        var validation = IntentValidator.Validate(mapped.Intent);
         if (!validation.Succeeded || validation.Intent is null)
         {
             // Rejected addresses stop here. No pipe command and no HTTP client.

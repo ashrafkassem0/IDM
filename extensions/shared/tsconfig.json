@@ -4,8 +4,8 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "lib": ["ES2022", "DOM"],
-    "rootDir": "src",
-    "outDir": ".",
+    "rootDir": ".",
+    "outDir": "dist",
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
@@ -14,6 +14,6 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["src/**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": ["src/**/*.ts", "intent.ts"],
+  "exclude": ["dist"]
 }

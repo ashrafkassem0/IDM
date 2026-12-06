@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { collectLinks, createIntentMessage, DefaultWatchedExtensions, isWatchedUrl } from "../intake.js";
+import { collectLinks, createIntentMessage, DefaultWatchedExtensions, IntentField, isUserClickSource, isWatchedUrl } from "../../shared/dist/intake.js";
 
 const seededExtensions = [
     "zip",
@@ -94,21 +94,65 @@ test("isWatchedUrl matches the seeded extensions without using chrome", () => {
     assert.equal(isWatchedUrl("https://example.com/a", ["zip"]), false);
 });
 
-test("createIntentMessage uses the C# source names and does not carry a cookie", () => {
+test("createIntentMessage uses one field set and does not carry a cookie jar", () => {
+    assert.deepEqual(Object.values(IntentField), [
+        "url",
+        "source",
+        "referrer",
+        "userAgent",
+        "suggestedFileName",
+        "cookieHeader",
+    ]);
+    assert.equal(isUserClickSource("BrowserClick"), true);
+    assert.equal(isUserClickSource("ContextMenu"), true);
+    assert.equal(isUserClickSource("Selection"), false);
+
     assert.deepEqual(
-        createIntentMessage("https://example.com/a.zip", "BrowserClick", "https://example.com/page"),
+        createIntentMessage(
+            "https://example.com/a.zip",
+            "BrowserClick",
+            "https://example.com/page",
+            "Mozilla/5.0",
+            "session=page",
+        ),
         {
             url: "https://example.com/a.zip",
             source: "BrowserClick",
             referrer: "https://example.com/page",
+            userAgent: "Mozilla/5.0",
             suggestedFileName: "a.zip",
+            cookieHeader: "session=page",
         },
     );
-    assert.equal(createIntentMessage("https://example.com/a.zip", "ContextMenu").source, "ContextMenu");
-    assert.equal(createIntentMessage("ftp://files.example/b.mkv", "Selection").source, "Selection");
-    const message = createIntentMessage("https://example.com/a.zip", "BrowserClick");
-    assert.equal("cookie" in message, false);
-    assert.equal("cookieHeader" in message, false);
+    assert.equal(
+        createIntentMessage("https://example.com/a.zip", "ContextMenu", undefined, "Mozilla/5.0", "session=page").cookieHeader,
+        "session=page",
+    );
+
+    const selection = createIntentMessage(
+        "ftp://files.example/b.mkv",
+        "Selection",
+        "https://example.com/page",
+        "Mozilla/5.0",
+        "session=page",
+    );
+    assert.equal(selection.source, "Selection");
+    assert.equal(selection.userAgent, "Mozilla/5.0");
+    assert.equal("cookie" in selection, false);
+    assert.equal("cookies" in selection, false);
+    assert.equal("cookieHeader" in selection, false);
+
+    const bare = createIntentMessage("https://example.com/a.zip", "BrowserClick");
+    assert.equal("cookie" in bare, false);
+    assert.equal("cookieHeader" in bare, false);
+    assert.equal("userAgent" in bare, false);
+
+    const chromiumIntent = readFileSync(new URL("../intent.js", import.meta.url), "utf8");
+    const firefoxIntent = readFileSync(new URL("../../firefox/intent.js", import.meta.url), "utf8");
+    assert.equal(chromiumIntent, firefoxIntent);
+    for (const name of Object.values(IntentField)) {
+        assert.equal(chromiumIntent.includes(name), true, name);
+    }
 });
 
 test("manifest permissions are nativeMessaging, contextMenus, and storage", () => {
@@ -122,24 +166,38 @@ test("manifest permissions are nativeMessaging, contextMenus, and storage", () =
 });
 
 test("background only sends intents", () => {
-    const source = readFileSync(new URL("../src/background.ts", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../../shared/src/background.ts", import.meta.url), "utf8");
     const compiled = readFileSync(new URL("../background.js", import.meta.url), "utf8");
+    const firefoxCompiled = readFileSync(new URL("../../firefox/background.js", import.meta.url), "utf8");
     const forbidden = /segment|split\s*\(|chunk|Content-Range|XMLHttpRequest|chrome\.downloads|fetch\s*\(|HttpClient|multipart/i;
 
     assert.equal(forbidden.test(source), false);
     assert.equal(forbidden.test(compiled), false);
+    assert.equal(forbidden.test(firefoxCompiled), false);
     assert.match(compiled, /sendNativeMessage/);
     assert.match(compiled, /com\.idm\.host/);
+    assert.match(compiled, /userAgent/);
+    assert.match(compiled, /cookieHeader/);
+    assert.match(firefoxCompiled, /sendNativeMessage/);
+    assert.match(firefoxCompiled, /com\.idm\.host/);
+    assert.match(firefoxCompiled, /userAgent/);
+    assert.match(firefoxCompiled, /cookieHeader/);
     for (const name of ["BrowserClick", "ContextMenu", "Selection"]) {
         assert.equal(compiled.includes(name), true, name);
+        assert.equal(firefoxCompiled.includes(name), true, name);
     }
 });
 
 test("content script prevents the click and is classic JavaScript", () => {
-    const compiled = readFileSync(new URL("../content.js", import.meta.url), "utf8");
-    assert.match(compiled, /preventDefault/);
-    assert.match(compiled, /BrowserClick/);
-    assert.match(compiled, /isWatchedUrl/);
-    assert.equal(/^\s*import\s/m.test(compiled), false);
-    assert.equal(/^\s*export\s/m.test(compiled), false);
+    for (const compiledUrl of [
+        new URL("../content.js", import.meta.url),
+        new URL("../../firefox/content.js", import.meta.url),
+    ]) {
+        const compiled = readFileSync(compiledUrl, "utf8");
+        assert.match(compiled, /preventDefault/);
+        assert.match(compiled, /BrowserClick/);
+        assert.match(compiled, /isWatchedUrl/);
+        assert.equal(/^\s*import\s/m.test(compiled), false);
+        assert.equal(/^\s*export\s/m.test(compiled), false);
+    }
 });

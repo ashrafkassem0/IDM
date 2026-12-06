@@ -1,4 +1,125 @@
+// One adapter over the chrome namespace and the browser namespace.
+// Capture scripts call getBrowser and do not keep a second implementation.
+/**
+ * Returns the extension API for this process.
+ * Firefox exposes browser, which returns promises. Chrome exposes chrome, which uses callbacks.
+ */
+function getBrowser() {
+    const promiseApi = readNamespace("browser");
+    if (promiseApi !== undefined) {
+        return adapt(promiseApi, "promise");
+    }
+    const callbackApi = readNamespace("chrome");
+    if (callbackApi !== undefined) {
+        return adapt(callbackApi, "callback");
+    }
+    throw new Error("Neither browser nor chrome is available.");
+}
+function readNamespace(name) {
+    const scope = globalThis;
+    const candidate = scope[name];
+    if (candidate?.runtime === undefined || candidate.contextMenus === undefined) {
+        return undefined;
+    }
+    return candidate;
+}
+function adapt(raw, style) {
+    return {
+        runtime: {
+            sendNativeMessage(hostName, message) {
+                return send(style, raw.runtime, raw.runtime, raw.runtime.sendNativeMessage, [hostName, message]);
+            },
+            sendMessage(message) {
+                return send(style, raw.runtime, raw.runtime, raw.runtime.sendMessage, [message]);
+            },
+            onMessage: raw.runtime.onMessage,
+            onInstalled: raw.runtime.onInstalled,
+        },
+        tabs: {
+            sendMessage(tabId, message, frameId) {
+                if (raw.tabs === undefined) {
+                    return Promise.resolve(undefined);
+                }
+                const args = frameId === undefined
+                    ? [tabId, message]
+                    : [tabId, message, { frameId }];
+                return send(style, raw.tabs, raw.runtime, raw.tabs.sendMessage, args);
+            },
+        },
+        contextMenus: {
+            removeAll() {
+                if (style === "promise") {
+                    return Promise.resolve(raw.contextMenus.removeAll()).then(() => undefined);
+                }
+                return new Promise((resolve) => {
+                    raw.contextMenus.removeAll(() => {
+                        resolve();
+                    });
+                });
+            },
+            create(properties) {
+                if (style === "promise") {
+                    return Promise.resolve(raw.contextMenus.create(properties)).then(() => undefined);
+                }
+                raw.contextMenus.create(properties);
+                return Promise.resolve();
+            },
+            onClicked: raw.contextMenus.onClicked,
+        },
+    };
+}
+function send(style, owner, runtime, method, args) {
+    if (style === "promise") {
+        return Promise.resolve()
+            .then(() => method.apply(owner, args))
+            .then((response) => response, () => undefined);
+    }
+    return new Promise((resolve) => {
+        method.apply(owner, [...args, (response) => {
+                void runtime.lastError;
+                resolve(response);
+            }]);
+    });
+}
+// One browser intent shape for Chromium and Firefox.
+// The host reads these fields. The cookie jar is not part of this message.
+// cookieHeader is the request header for this document host, and only for a user click.
+const IntentField = {
+    url: "url",
+    source: "source",
+    referrer: "referrer",
+    userAgent: "userAgent",
+    suggestedFileName: "suggestedFileName",
+    cookieHeader: "cookieHeader",
+};
+const clickSources = new Set(["BrowserClick", "ContextMenu"]);
+function isUserClickSource(source) {
+    return clickSources.has(source);
+}
+/**
+ * Builds the native-message object. Selection is not one request click, so its cookie header is left out.
+ * A cookie jar property is never written.
+ */
+function createBrowserIntent(input) {
+    const message = {
+        [IntentField.url]: input.url,
+        [IntentField.source]: input.source,
+    };
+    assign(message, IntentField.referrer, input.referrer);
+    assign(message, IntentField.userAgent, input.userAgent);
+    assign(message, IntentField.suggestedFileName, input.suggestedFileName);
+    if (isUserClickSource(input.source)) {
+        assign(message, IntentField.cookieHeader, input.cookieHeader);
+    }
+    return message;
+}
+function assign(message, key, value) {
+    if (value !== undefined && value.length > 0) {
+        message[key] = value;
+    }
+}
 // Pure helpers for the extension and the node test. This file does not call browser APIs.
+
 const NativeHostName = "com.idm.host";
 const WatchedExtensionsKey = "watchedExtensions";
 const IntentSource = {
@@ -91,18 +212,21 @@ function isWatchedUrl(url, extensions) {
     return false;
 }
 /**
- * Native-messaging object the host already reads. The host uses url. source names match IntentSource in C#.
+ * Native message for the host. Field names come from intent.ts and match both browsers.
+ * source names match IntentSource in C#. The cookie jar is not included.
+ * cookieHeader is set only for BrowserClick and ContextMenu.
  */
-function createIntentMessage(url, source, referrer) {
-    const message = { url, source };
-    if (referrer !== undefined && referrer.length > 0) {
-        message.referrer = referrer;
-    }
+function createIntentMessage(url, source, referrer, userAgent, cookieHeader) {
     const suggested = suggestedFileName(url);
-    if (suggested !== null) {
-        message.suggestedFileName = suggested;
-    }
-    return message;
+    const input = {
+        url,
+        source,
+        referrer,
+        userAgent,
+        suggestedFileName: suggested ?? undefined,
+        cookieHeader,
+    };
+    return createBrowserIntent(input);
 }
 function suggestedFileName(url) {
     const parsed = parseDownloadUrl(url);
@@ -209,6 +333,7 @@ function isUnbalancedCloser(value, end, open, close) {
 // Pure capture rules. The extension list, site exceptions, and keys are arguments from the host.
 // This file does not call browser APIs and does not store those lists.
 const GetSettingsCommand = "GetSettings";
+const PageRequestHeaderCommand = "PageRequestHeader";
 const DefaultForceKey = "Ctrl";
 const DefaultPreventKey = "Alt";
 /**
@@ -338,13 +463,13 @@ function maskMatches(mask, host) {
     }
     return patternIndex === pattern.length;
 }
-// Runs in the page. Capture rules come from the host through the service worker.
-// A prevented click is left to the browser. This script does not keep an extension list of its own.
+// Runs in the page. Capture rules come from the host through the background script.
+// A prevented click is left to the page. This script does not keep an extension list of its own.
+
 
 
 let rules = null;
-chrome.runtime.sendMessage({ command: "GetSettings" }, (response) => {
-    void chrome.runtime.lastError;
+void getBrowser().runtime.sendMessage({ command: "GetSettings" }).then((response) => {
     const parsed = parseCaptureSettings(response);
     if (parsed !== null) {
         rules = parsed;
@@ -378,17 +503,43 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
     const referrer = location.href;
-    const message = {
+    void getBrowser().runtime.sendMessage(createBrowserIntent({
         url,
         source: IntentSource.BrowserClick,
-    };
-    if (referrer.length > 0) {
-        message.referrer = referrer;
-    }
-    chrome.runtime.sendMessage(message, () => {
-        void chrome.runtime.lastError;
-    });
+        referrer: referrer.length > 0 ? referrer : undefined,
+        cookieHeader: pageCookieHeader(),
+    }));
 }, true);
+getBrowser().runtime.onMessage.addListener((message, sender, sendResponse) => {
+    void sender;
+    if (!isPageRequestHeader(message)) {
+        return;
+    }
+    const reply = { command: PageRequestHeaderCommand };
+    const header = pageCookieHeader();
+    if (header !== undefined) {
+        reply.cookieHeader = header;
+    }
+    sendResponse(reply);
+});
+function pageCookieHeader() {
+    try {
+        const header = document.cookie;
+        if (header.length === 0) {
+            return undefined;
+        }
+        return header;
+    }
+    catch {
+        return undefined;
+    }
+}
+function isPageRequestHeader(message) {
+    if (typeof message !== "object" || message === null) {
+        return false;
+    }
+    return message.command === PageRequestHeaderCommand;
+}
 function clickedLink(target) {
     if (!(target instanceof Element)) {
         return null;

@@ -2,6 +2,7 @@
 // This file does not call browser APIs and does not store those lists.
 import { isWatchedUrl } from "./intake.js";
 export const GetSettingsCommand = "GetSettings";
+export const PageRequestHeaderCommand = "PageRequestHeader";
 export const DefaultForceKey = "Ctrl";
 export const DefaultPreventKey = "Alt";
 /**

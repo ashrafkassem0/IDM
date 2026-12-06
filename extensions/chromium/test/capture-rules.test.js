@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { decideCapture, parseCaptureSettings } from "../captureRules.js";
+import { decideCapture, parseCaptureSettings } from "../../shared/dist/captureRules.js";
 
 const quiet = { alt: false, ctrl: false, shift: false, meta: false };
 
@@ -140,12 +140,13 @@ test("capture rules take the extension list as an argument and GetSettings is no
 
     assert.equal(parseCaptureSettings({ ok: false, captureExtensions: ["zip"], siteExceptions: [] }), null);
 
-    const background = readFileSync(new URL("../src/background.ts", import.meta.url), "utf8");
-    const content = readFileSync(new URL("../src/content.ts", import.meta.url), "utf8");
+    const background = readFileSync(new URL("../../shared/src/background.ts", import.meta.url), "utf8");
+    const content = readFileSync(new URL("../../shared/src/content.ts", import.meta.url), "utf8");
     const compiledBackground = readFileSync(new URL("../background.js", import.meta.url), "utf8");
-    const rulesSource = readFileSync(new URL("../src/captureRules.ts", import.meta.url), "utf8");
+    const firefoxBackground = readFileSync(new URL("../../firefox/background.js", import.meta.url), "utf8");
+    const rulesSource = readFileSync(new URL("../../shared/src/captureRules.ts", import.meta.url), "utf8");
 
-    for (const source of [background, content, compiledBackground, rulesSource]) {
+    for (const source of [background, content, compiledBackground, firefoxBackground, rulesSource]) {
         assert.equal(source.includes("chrome.storage"), false);
         assert.equal(source.includes("browser.storage"), false);
         assert.equal(source.includes("localStorage"), false);

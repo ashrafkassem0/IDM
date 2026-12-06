@@ -1,4 +1,6 @@
 // Pure helpers for the extension and the node test. This file does not call browser APIs.
+import { createBrowserIntent, IntentField, isUserClickSource, } from "./intent.js";
+export { createBrowserIntent, IntentField, isUserClickSource };
 export const NativeHostName = "com.idm.host";
 export const WatchedExtensionsKey = "watchedExtensions";
 export const IntentSource = {
@@ -91,18 +93,21 @@ export function isWatchedUrl(url, extensions) {
     return false;
 }
 /**
- * Native-messaging object the host already reads. The host uses url. source names match IntentSource in C#.
+ * Native message for the host. Field names come from intent.ts and match both browsers.
+ * source names match IntentSource in C#. The cookie jar is not included.
+ * cookieHeader is set only for BrowserClick and ContextMenu.
  */
-export function createIntentMessage(url, source, referrer) {
-    const message = { url, source };
-    if (referrer !== undefined && referrer.length > 0) {
-        message.referrer = referrer;
-    }
+export function createIntentMessage(url, source, referrer, userAgent, cookieHeader) {
     const suggested = suggestedFileName(url);
-    if (suggested !== null) {
-        message.suggestedFileName = suggested;
-    }
-    return message;
+    const input = {
+        url,
+        source,
+        referrer,
+        userAgent,
+        suggestedFileName: suggested ?? undefined,
+        cookieHeader,
+    };
+    return createBrowserIntent(input);
 }
 function suggestedFileName(url) {
     const parsed = parseDownloadUrl(url);

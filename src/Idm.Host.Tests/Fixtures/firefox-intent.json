@@ -1,0 +1,8 @@
+{
+  "url": "https://example.com/a.zip",
+  "source": "ContextMenu",
+  "referrer": "https://example.com/page",
+  "userAgent": "Mozilla/5.0 Firefox/128.0",
+  "suggestedFileName": "a.zip",
+  "cookieHeader": "session=firefox"
+}

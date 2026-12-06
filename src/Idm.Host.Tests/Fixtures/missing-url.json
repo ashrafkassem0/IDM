@@ -1,0 +1,6 @@
+{
+  "source": "BrowserClick",
+  "referrer": "https://example.com/page",
+  "userAgent": "Mozilla/5.0",
+  "suggestedFileName": "a.zip"
+}
