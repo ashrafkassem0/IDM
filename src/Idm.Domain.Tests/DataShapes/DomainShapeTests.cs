@@ -115,12 +115,30 @@ public class DomainShapeTests
         Assert.True(settings.SilentMode);
         Assert.Equal(string.Empty, settings.CompletionSoundPath);
         Assert.Equal(string.Empty, settings.FailureSoundPath);
+        Assert.Equal(AppSettings.DefaultForceCaptureKey, settings.ForceCaptureKey);
+        Assert.Equal("Ctrl", settings.ForceCaptureKey);
+        Assert.Equal(AppSettings.DefaultPreventCaptureKey, settings.PreventCaptureKey);
+        Assert.Equal("Alt", settings.PreventCaptureKey);
 
         var unlimited = new AppSettings([], ["localhost"], [], quota: null, AppTheme.Light, silentMode: false);
         Assert.Null(unlimited.Quota);
         Assert.Empty(unlimited.CaptureExtensions);
         Assert.Equal(AppTheme.Light, unlimited.Theme);
         Assert.False(unlimited.SilentMode);
+        Assert.Equal("Ctrl", unlimited.ForceCaptureKey);
+        Assert.Equal("Alt", unlimited.PreventCaptureKey);
+
+        var changedKeys = new AppSettings(
+            ["zip"],
+            ["skip.example"],
+            [],
+            quota: null,
+            AppTheme.Light,
+            silentMode: false,
+            forceCaptureKey: " Shift ",
+            preventCaptureKey: " ");
+        Assert.Equal("Shift", changedKeys.ForceCaptureKey);
+        Assert.Equal(AppSettings.DefaultPreventCaptureKey, changedKeys.PreventCaptureKey);
     }
 
     [Fact]

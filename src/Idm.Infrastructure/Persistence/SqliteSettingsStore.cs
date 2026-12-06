@@ -43,7 +43,9 @@ public sealed class SqliteSettingsStore : ISettingsStore
             ReadConnectionTimeout(rows),
             ReadGlobalConnectionLimit(rows),
             ReadSoundPath(rows, SettingsKeys.CompletionSound),
-            ReadSoundPath(rows, SettingsKeys.FailureSound));
+            ReadSoundPath(rows, SettingsKeys.FailureSound),
+            ReadCaptureKey(rows, SettingsKeys.ForceCaptureKey, AppSettings.DefaultForceCaptureKey),
+            ReadCaptureKey(rows, SettingsKeys.PreventCaptureKey, AppSettings.DefaultPreventCaptureKey));
     }
 
     /// <inheritdoc />
@@ -62,6 +64,8 @@ public sealed class SqliteSettingsStore : ISettingsStore
         Write(SettingsKeys.Theme, JsonSerializer.Serialize(settings.Theme, JsonOptions), transaction);
         Write(SettingsKeys.CompletionSound, JsonSerializer.Serialize(settings.CompletionSoundPath, JsonOptions), transaction);
         Write(SettingsKeys.FailureSound, JsonSerializer.Serialize(settings.FailureSoundPath, JsonOptions), transaction);
+        Write(SettingsKeys.ForceCaptureKey, JsonSerializer.Serialize(settings.ForceCaptureKey, JsonOptions), transaction);
+        Write(SettingsKeys.PreventCaptureKey, JsonSerializer.Serialize(settings.PreventCaptureKey, JsonOptions), transaction);
         transaction.Commit();
     }
 
@@ -148,6 +152,16 @@ public sealed class SqliteSettingsStore : ISettingsStore
         }
 
         return theme;
+    }
+
+    private static string ReadCaptureKey(IReadOnlyDictionary<string, string> rows, string key, string fallback)
+    {
+        if (!TryRead(rows, key, out string? value) || string.IsNullOrWhiteSpace(value))
+        {
+            return fallback;
+        }
+
+        return value.Trim();
     }
 
     private static string ReadSoundPath(IReadOnlyDictionary<string, string> rows, string key)

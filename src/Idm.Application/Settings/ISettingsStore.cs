@@ -38,6 +38,12 @@ public static class SettingsKeys
 
     /// <summary>JSON string path of the failure wav. An empty string plays nothing.</summary>
     public const string FailureSound = "failure-sound";
+
+    /// <summary>JSON string for the modifier that forces capture. The default text is <c>Ctrl</c>.</summary>
+    public const string ForceCaptureKey = "force-capture-key";
+
+    /// <summary>JSON string for the modifier that leaves the click to the browser. The default text is <c>Alt</c>.</summary>
+    public const string PreventCaptureKey = "prevent-capture-key";
 }
 
 /// <summary>
@@ -53,7 +59,8 @@ public interface ISettingsStore
     /// default to empty lists. The connection timeout defaults to <see cref="AppSettings.DefaultConnectionTimeout"/>,
     /// the global connection limit to <see cref="AppSettings.DefaultGlobalConnectionLimit"/>,
     /// the quota to unlimited (null), silent mode to false, the theme to <see cref="AppTheme.Light"/>,
-    /// and the completion and failure sound paths to empty.
+    /// the completion and failure sound paths to empty,
+    /// the force key to <see cref="AppSettings.DefaultForceCaptureKey"/>, and the prevent key to <see cref="AppSettings.DefaultPreventCaptureKey"/>.
     /// </summary>
     AppSettings Load();
 

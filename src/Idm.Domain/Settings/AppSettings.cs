@@ -77,12 +77,20 @@ public sealed record AppSettings
     /// <summary>Global connection limit used when the caller omits one, or when a stored value cannot be read.</summary>
     public const int DefaultGlobalConnectionLimit = 8;
 
+    /// <summary>Force key used when the caller omits one, or when a stored value cannot be read.</summary>
+    public const string DefaultForceCaptureKey = "Ctrl";
+
+    /// <summary>Prevent key used when the caller omits one, or when a stored value cannot be read.</summary>
+    public const string DefaultPreventCaptureKey = "Alt";
+
     /// <summary>
     /// Stores capture extensions, site and connection exceptions, an optional quota, the theme, silent mode,
     /// the connection timeout, the global connection limit, and the optional completion and failure sounds.
     /// A null <paramref name="connectionTimeout"/> uses <see cref="DefaultConnectionTimeout"/>.
     /// A null <paramref name="globalConnectionLimit"/> uses <see cref="DefaultGlobalConnectionLimit"/>.
     /// A null or blank sound path stores an empty path, which means that event stays silent.
+    /// A null or blank <paramref name="forceCaptureKey"/> uses <see cref="DefaultForceCaptureKey"/>.
+    /// A null or blank <paramref name="preventCaptureKey"/> uses <see cref="DefaultPreventCaptureKey"/>.
     /// </summary>
     public AppSettings(
         IReadOnlyList<string> captureExtensions,
@@ -94,7 +102,9 @@ public sealed record AppSettings
         TimeSpan? connectionTimeout = null,
         int? globalConnectionLimit = null,
         string? completionSoundPath = null,
-        string? failureSoundPath = null)
+        string? failureSoundPath = null,
+        string? forceCaptureKey = null,
+        string? preventCaptureKey = null)
     {
         if (!Enum.IsDefined(theme))
         {
@@ -129,6 +139,8 @@ public sealed record AppSettings
         GlobalConnectionLimit = connectionLimit;
         CompletionSoundPath = NormalizeSoundPath(completionSoundPath);
         FailureSoundPath = NormalizeSoundPath(failureSoundPath);
+        ForceCaptureKey = NormalizeCaptureKey(forceCaptureKey, DefaultForceCaptureKey);
+        PreventCaptureKey = NormalizeCaptureKey(preventCaptureKey, DefaultPreventCaptureKey);
     }
 
     /// <summary>Extensions captured from the browser.</summary>
@@ -167,7 +179,23 @@ public sealed record AppSettings
     /// </summary>
     public string FailureSoundPath { get; }
 
+    /// <summary>
+    /// Modifier that sends a click even when the file extension is not watched.
+    /// The default is <see cref="DefaultForceCaptureKey"/>.
+    /// </summary>
+    public string ForceCaptureKey { get; }
+
+    /// <summary>
+    /// Modifier that leaves the click to the browser.
+    /// The default is <see cref="DefaultPreventCaptureKey"/>.
+    /// </summary>
+    public string PreventCaptureKey { get; }
+
     /// <summary>Blank paths stay empty so the event stays silent.</summary>
     private static string NormalizeSoundPath(string? path)
         => string.IsNullOrWhiteSpace(path) ? string.Empty : path.Trim();
+
+    /// <summary>Blank keys stay on the documented default so capture still has a modifier.</summary>
+    private static string NormalizeCaptureKey(string? key, string fallback)
+        => string.IsNullOrWhiteSpace(key) ? fallback : key.Trim();
 }

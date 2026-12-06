@@ -1,0 +1,9 @@
+{
+    "name": "com.idm.host",
+    "description": "Internet Download Manager native messaging host",
+    "path": "Idm.Host.exe",
+    "type": "stdio",
+    "allowed_origins": [
+        "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/"
+    ]
+}

@@ -44,7 +44,9 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             TimeSpan.FromSeconds(45),
             globalConnectionLimit: 3,
             completionSoundPath: @"C:\Windows\Media\tada.wav",
-            failureSoundPath: @"C:\Windows\Media\chord.wav");
+            failureSoundPath: @"C:\Windows\Media\chord.wav",
+            forceCaptureKey: "Shift",
+            preventCaptureKey: "Meta");
 
         using (var db = new IdmDb(path))
         {
@@ -67,6 +69,8 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             Assert.Equal(settings.GlobalConnectionLimit, loaded.GlobalConnectionLimit);
             Assert.Equal(settings.CompletionSoundPath, loaded.CompletionSoundPath);
             Assert.Equal(settings.FailureSoundPath, loaded.FailureSoundPath);
+            Assert.Equal("Shift", loaded.ForceCaptureKey);
+            Assert.Equal("Meta", loaded.PreventCaptureKey);
 
             Assert.Equal(
                 [
@@ -75,7 +79,9 @@ public sealed class SqliteSettingsStoreTests : IDisposable
                     SettingsKeys.ConnectionExceptions,
                     SettingsKeys.ConnectionTimeout,
                     SettingsKeys.FailureSound,
+                    SettingsKeys.ForceCaptureKey,
                     SettingsKeys.GlobalConnectionLimit,
+                    SettingsKeys.PreventCaptureKey,
                     SettingsKeys.Quota,
                     SettingsKeys.SilentMode,
                     SettingsKeys.SitesNoAutoStart,
@@ -123,6 +129,8 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             Assert.Equal(AppSettings.DefaultGlobalConnectionLimit, loaded.GlobalConnectionLimit);
             Assert.Equal(string.Empty, loaded.CompletionSoundPath);
             Assert.Equal(string.Empty, loaded.FailureSoundPath);
+            Assert.Equal(AppSettings.DefaultForceCaptureKey, loaded.ForceCaptureKey);
+            Assert.Equal(AppSettings.DefaultPreventCaptureKey, loaded.PreventCaptureKey);
 
             Assert.Equal(themeJson, ReadValue(db, SettingsKeys.Theme));
             Assert.Equal(corruptQuota, ReadValue(db, SettingsKeys.Quota));
