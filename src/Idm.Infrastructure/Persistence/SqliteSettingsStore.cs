@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Idm.Application.Settings;
+using Idm.Domain.Grabber;
 using Idm.Domain.Settings;
 using Microsoft.Data.Sqlite;
 
@@ -45,7 +46,8 @@ public sealed class SqliteSettingsStore : ISettingsStore
             ReadSoundPath(rows, SettingsKeys.CompletionSound),
             ReadSoundPath(rows, SettingsKeys.FailureSound),
             ReadCaptureKey(rows, SettingsKeys.ForceCaptureKey, AppSettings.DefaultForceCaptureKey),
-            ReadCaptureKey(rows, SettingsKeys.PreventCaptureKey, AppSettings.DefaultPreventCaptureKey));
+            ReadCaptureKey(rows, SettingsKeys.PreventCaptureKey, AppSettings.DefaultPreventCaptureKey),
+            ReadUserTemplates(rows));
     }
 
     /// <inheritdoc />
@@ -66,6 +68,7 @@ public sealed class SqliteSettingsStore : ISettingsStore
         Write(SettingsKeys.FailureSound, JsonSerializer.Serialize(settings.FailureSoundPath, JsonOptions), transaction);
         Write(SettingsKeys.ForceCaptureKey, JsonSerializer.Serialize(settings.ForceCaptureKey, JsonOptions), transaction);
         Write(SettingsKeys.PreventCaptureKey, JsonSerializer.Serialize(settings.PreventCaptureKey, JsonOptions), transaction);
+        Write(SettingsKeys.UserProjectTemplates, JsonSerializer.Serialize(settings.UserTemplates, JsonOptions), transaction);
         transaction.Commit();
     }
 
@@ -117,6 +120,23 @@ public sealed class SqliteSettingsStore : ISettingsStore
         }
 
         return values;
+    }
+
+    private static IReadOnlyList<ProjectTemplate> ReadUserTemplates(IReadOnlyDictionary<string, string> rows)
+    {
+        if (!TryRead(rows, SettingsKeys.UserProjectTemplates, out List<ProjectTemplate>? values) || values is null)
+        {
+            return [];
+        }
+
+        try
+        {
+            return ProjectTemplate.Snapshot(values);
+        }
+        catch (Exception exception) when (IsUnreadable(exception))
+        {
+            return [];
+        }
     }
 
     private static IReadOnlyList<HostConnectionLimit> ReadConnectionExceptions(IReadOnlyDictionary<string, string> rows)

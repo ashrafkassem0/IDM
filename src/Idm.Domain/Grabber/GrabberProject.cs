@@ -87,7 +87,9 @@ public sealed record GrabberProject
         string? template = null,
         DateTimeOffset? startAt = null,
         DateTimeOffset? stopAt = null,
-        GrabberRunState runState = GrabberRunState.Closed)
+        GrabberRunState runState = GrabberRunState.Closed,
+        long? minimumFileBytes = null,
+        long? maximumFileBytes = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(description);
@@ -117,6 +119,21 @@ public sealed record GrabberProject
             throw new ArgumentOutOfRangeException(nameof(otherSitesDepth), otherSitesDepth, "Depth cannot be negative.");
         }
 
+        if (minimumFileBytes < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(minimumFileBytes), minimumFileBytes, "Minimum file size cannot be negative.");
+        }
+
+        if (maximumFileBytes < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maximumFileBytes), maximumFileBytes, "Maximum file size cannot be negative.");
+        }
+
+        if (minimumFileBytes > maximumFileBytes)
+        {
+            throw new ArgumentOutOfRangeException(nameof(minimumFileBytes), minimumFileBytes, "Minimum file size cannot exceed the maximum.");
+        }
+
         Id = id;
         Name = name;
         Description = description;
@@ -129,6 +146,8 @@ public sealed record GrabberProject
         OverwriteExisting = overwriteExisting;
         PageFilters = ListCopies.Strings(pageFilters, nameof(pageFilters));
         FileFilters = ListCopies.Strings(fileFilters, nameof(fileFilters));
+        MinimumFileBytes = minimumFileBytes;
+        MaximumFileBytes = maximumFileBytes;
         CurrentSiteDepth = currentSiteDepth;
         OtherSitesDepth = otherSitesDepth;
         StartAt = startAt;
@@ -171,6 +190,12 @@ public sealed record GrabberProject
 
     /// <summary>Step 4. File filters. A filter may contain <c>*</c>.</summary>
     public IReadOnlyList<string> FileFilters { get; }
+
+    /// <summary>Step 4. Smallest file to keep, in bytes. Null means no lower bound.</summary>
+    public long? MinimumFileBytes { get; }
+
+    /// <summary>Step 4. Largest file to keep, in bytes. Null means no upper bound.</summary>
+    public long? MaximumFileBytes { get; }
 
     /// <summary>Step 3. How many link levels to follow on the site that contains <see cref="StartPage"/>.</summary>
     public int CurrentSiteDepth { get; }

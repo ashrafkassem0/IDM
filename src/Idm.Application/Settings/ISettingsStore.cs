@@ -44,6 +44,9 @@ public static class SettingsKeys
 
     /// <summary>JSON string for the modifier that leaves the click to the browser. The default text is <c>Alt</c>.</summary>
     public const string PreventCaptureKey = "prevent-capture-key";
+
+    /// <summary>JSON array of grabber templates the user saved, each under its name.</summary>
+    public const string UserProjectTemplates = "user-project-templates";
 }
 
 /// <summary>
@@ -61,6 +64,7 @@ public interface ISettingsStore
     /// the quota to unlimited (null), silent mode to false, the theme to <see cref="AppTheme.Light"/>,
     /// the completion and failure sound paths to empty,
     /// the force key to <see cref="AppSettings.DefaultForceCaptureKey"/>, and the prevent key to <see cref="AppSettings.DefaultPreventCaptureKey"/>.
+    /// User project templates default to an empty list.
     /// </summary>
     AppSettings Load();
 

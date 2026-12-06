@@ -1,4 +1,5 @@
 using Idm.Domain;
+using Idm.Domain.Grabber;
 
 namespace Idm.Domain.Settings;
 
@@ -91,6 +92,7 @@ public sealed record AppSettings
     /// A null or blank sound path stores an empty path, which means that event stays silent.
     /// A null or blank <paramref name="forceCaptureKey"/> uses <see cref="DefaultForceCaptureKey"/>.
     /// A null or blank <paramref name="preventCaptureKey"/> uses <see cref="DefaultPreventCaptureKey"/>.
+    /// A null <paramref name="userTemplates"/> stores an empty list. Names in that list are unique, ignoring case.
     /// </summary>
     public AppSettings(
         IReadOnlyList<string> captureExtensions,
@@ -104,7 +106,8 @@ public sealed record AppSettings
         string? completionSoundPath = null,
         string? failureSoundPath = null,
         string? forceCaptureKey = null,
-        string? preventCaptureKey = null)
+        string? preventCaptureKey = null,
+        IReadOnlyList<ProjectTemplate>? userTemplates = null)
     {
         if (!Enum.IsDefined(theme))
         {
@@ -141,6 +144,51 @@ public sealed record AppSettings
         FailureSoundPath = NormalizeSoundPath(failureSoundPath);
         ForceCaptureKey = NormalizeCaptureKey(forceCaptureKey, DefaultForceCaptureKey);
         PreventCaptureKey = NormalizeCaptureKey(preventCaptureKey, DefaultPreventCaptureKey);
+        UserTemplates = ProjectTemplate.Snapshot(userTemplates);
+    }
+
+    /// <summary>
+    /// Returns settings that store <paramref name="template"/> under its name.
+    /// A template already saved under that name, ignoring case, is replaced.
+    /// The input is copied, so a later depth change on it does not change the result.
+    /// </summary>
+    public AppSettings WithUserTemplate(ProjectTemplate template)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        var snapshot = template.Copy();
+        var merged = new List<ProjectTemplate>(UserTemplates.Count + 1);
+        var replaced = false;
+        foreach (var existing in UserTemplates)
+        {
+            if (!replaced && string.Equals(existing.Name, snapshot.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                merged.Add(snapshot);
+                replaced = true;
+                continue;
+            }
+
+            merged.Add(existing.Copy());
+        }
+
+        if (!replaced)
+        {
+            merged.Add(snapshot);
+        }
+
+        return new AppSettings(
+            CaptureExtensions,
+            SiteExceptions,
+            ConnectionExceptions,
+            Quota,
+            Theme,
+            SilentMode,
+            ConnectionTimeout,
+            GlobalConnectionLimit,
+            CompletionSoundPath,
+            FailureSoundPath,
+            ForceCaptureKey,
+            PreventCaptureKey,
+            merged);
     }
 
     /// <summary>Extensions captured from the browser.</summary>
@@ -190,6 +238,12 @@ public sealed record AppSettings
     /// The default is <see cref="DefaultPreventCaptureKey"/>.
     /// </summary>
     public string PreventCaptureKey { get; }
+
+    /// <summary>
+    /// Grabber templates the user saved by name.
+    /// Empty until the user saves one. Built-in templates are not copied into this list.
+    /// </summary>
+    public IReadOnlyList<ProjectTemplate> UserTemplates { get; }
 
     /// <summary>Blank paths stay empty so the event stays silent.</summary>
     private static string NormalizeSoundPath(string? path)

@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
+using Idm.Application.Grabber;
 using Idm.Application.Settings;
+using Idm.Domain.Grabber;
 using Idm.Domain.Settings;
 using Idm.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
@@ -71,6 +73,7 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             Assert.Equal(settings.FailureSoundPath, loaded.FailureSoundPath);
             Assert.Equal("Shift", loaded.ForceCaptureKey);
             Assert.Equal("Meta", loaded.PreventCaptureKey);
+            Assert.Empty(loaded.UserTemplates);
 
             Assert.Equal(
                 [
@@ -86,6 +89,7 @@ public sealed class SqliteSettingsStoreTests : IDisposable
                     SettingsKeys.SilentMode,
                     SettingsKeys.SitesNoAutoStart,
                     SettingsKeys.Theme,
+                    SettingsKeys.UserProjectTemplates,
                 ],
                 ReadKeys(db));
 
@@ -131,6 +135,7 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             Assert.Equal(string.Empty, loaded.FailureSoundPath);
             Assert.Equal(AppSettings.DefaultForceCaptureKey, loaded.ForceCaptureKey);
             Assert.Equal(AppSettings.DefaultPreventCaptureKey, loaded.PreventCaptureKey);
+            Assert.Empty(loaded.UserTemplates);
 
             Assert.Equal(themeJson, ReadValue(db, SettingsKeys.Theme));
             Assert.Equal(corruptQuota, ReadValue(db, SettingsKeys.Quota));
@@ -167,6 +172,91 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             Assert.Equal(string.Empty, loaded.FailureSoundPath);
             Assert.Equal(themeJson, ReadValue(db, SettingsKeys.Theme));
             Assert.Equal(exceptionsJson, ReadValue(db, SettingsKeys.ConnectionExceptions));
+        }
+    }
+
+    [Fact]
+    public void SaveNamedUserTemplateThenReopenReturnsItByName()
+    {
+        var path = DatabasePath();
+        ProjectTemplate? saved;
+
+        using (var db = new IdmDb(path))
+        {
+            var wizard = new GrabberWizard();
+            wizard.UseTemplate(ProjectTemplateCatalog.Load(ProjectTemplateCatalog.ImagesName));
+            var library = new UserProjectTemplateStore(new SqliteSettingsStore(db));
+            library.SaveCurrent(wizard, " Holiday photos ");
+            saved = library.Find("HOLIDAY PHOTOS");
+
+            using var document = JsonDocument.Parse(ReadValue(db, SettingsKeys.UserProjectTemplates));
+            Assert.Equal(JsonValueKind.Array, document.RootElement.ValueKind);
+            Assert.Equal(1, document.RootElement.GetArrayLength());
+            Assert.Equal("Holiday photos", document.RootElement[0].GetProperty("name").GetString());
+            Assert.Equal(0, CountGrabberProjects(db));
+        }
+
+        Assert.NotNull(saved);
+        saved.ChangeDepth(9, 4);
+
+        using (var db = new IdmDb(path))
+        {
+            var library = new UserProjectTemplateStore(new SqliteSettingsStore(db));
+            var loaded = library.Find("holiday photos");
+            Assert.NotNull(loaded);
+            Assert.Equal("Holiday photos", loaded.Name);
+            Assert.Contains("*.jpg", loaded.FileFilters);
+            Assert.Contains("*.png", loaded.FileFilters);
+            Assert.DoesNotContain(loaded.FileFilters, filter => filter.Contains("html", StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(ProjectTemplateCatalog.LimitedCurrentSiteDepth, loaded.CurrentSiteDepth);
+            Assert.Equal(0, loaded.OtherSitesDepth);
+            Assert.False(loaded.ConvertLinks);
+
+            loaded.ChangeDepth(9, 4);
+            var unchanged = library.Find("Holiday photos");
+            Assert.NotNull(unchanged);
+            Assert.Equal(ProjectTemplateCatalog.LimitedCurrentSiteDepth, unchanged.CurrentSiteDepth);
+            Assert.Equal(
+                ProjectTemplateCatalog.LimitedCurrentSiteDepth,
+                ProjectTemplateCatalog.Load(ProjectTemplateCatalog.ImagesName).CurrentSiteDepth);
+
+            library.Save(new ProjectTemplate(
+                "holiday photos",
+                ["*/gallery/*"],
+                ["*.gif"],
+                currentSiteDepth: 3,
+                otherSitesDepth: 0,
+                convertLinks: false));
+            var replaced = Assert.Single(library.Load());
+            Assert.Equal("holiday photos", replaced.Name);
+            Assert.Equal(["*/gallery/*"], replaced.PageFilters);
+            Assert.Equal(["*.gif"], replaced.FileFilters);
+            Assert.Equal(3, replaced.CurrentSiteDepth);
+            Assert.Equal(0, replaced.OtherSitesDepth);
+        }
+    }
+
+    [Fact]
+    public void CorruptUserTemplateListStaysEmptyAndLeavesTheme()
+    {
+        var path = DatabasePath();
+        const string themeJson = "\"Dark\"";
+        const string templatesJson = "{";
+
+        using (var db = new IdmDb(path))
+        {
+            InsertValue(db, SettingsKeys.Theme, themeJson);
+            InsertValue(db, SettingsKeys.UserProjectTemplates, templatesJson);
+        }
+
+        using (var db = new IdmDb(path))
+        {
+            var loaded = new SqliteSettingsStore(db).Load();
+
+            Assert.Empty(loaded.UserTemplates);
+            Assert.Equal(AppTheme.Dark, loaded.Theme);
+            Assert.Equal(themeJson, ReadValue(db, SettingsKeys.Theme));
+            Assert.Equal(templatesJson, ReadValue(db, SettingsKeys.UserProjectTemplates));
         }
     }
 
@@ -229,6 +319,13 @@ public sealed class SqliteSettingsStoreTests : IDisposable
         }
 
         return keys;
+    }
+
+    private static long CountGrabberProjects(IdmDb db)
+    {
+        using var command = db.Connection.CreateCommand();
+        command.CommandText = """SELECT COUNT(*) FROM GrabberProjects;""";
+        return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
     private static long CountRows(IdmDb db)

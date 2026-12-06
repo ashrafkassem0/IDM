@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Idm.App.Resources;
 using Idm.Application.Downloads;
+using Idm.Application.Grabber;
 using Idm.Application.Intake;
 using Idm.Domain.Categories;
 using Idm.Domain.Downloads;
@@ -15,7 +16,8 @@ namespace Idm.App.ViewModels;
 /// <summary>
 /// Jobs, categories, and queues for the main window.
 /// Progress is posted to the dispatcher that created this object before any property changes.
-/// The queue icon is derived from the queue. Grabber projects are an empty tree node.
+/// The queue icon is derived from the queue.
+/// Grabber projects fill the grabber folder when a grabber store is supplied.
 /// Commands call <see cref="IDownloadCoordinator"/>.
 /// </summary>
 public sealed class MainViewModel : ObservableObject
@@ -40,13 +42,15 @@ public sealed class MainViewModel : ObservableObject
     /// <paramref name="silentMode"/> is <see cref="Idm.Domain.Settings.AppSettings.SilentMode"/>.
     /// Add asks that policy once. When the file-info dialog is hidden, the suggested category folder
     /// is recorded as the save target and no file-info window is requested.
+    /// <paramref name="grabberProjects"/> fills the grabber folder. When it is omitted, that folder stays empty.
     /// </summary>
     public MainViewModel(
         IDownloadRepository repository,
         IReadOnlyList<Category>? categories = null,
         IReadOnlyList<DownloadQueue>? queues = null,
         IDownloadCoordinator? coordinator = null,
-        bool silentMode = false)
+        bool silentMode = false,
+        IGrabberProjectRepository? grabberProjects = null)
     {
         ArgumentNullException.ThrowIfNull(repository);
         _dispatcher = Dispatcher.CurrentDispatcher;
@@ -68,6 +72,11 @@ public sealed class MainViewModel : ObservableObject
         }
 
         Tree = BuildTree(_categories, _queues);
+        if (grabberProjects is not null)
+        {
+            GrabberTreeNodes.AttachTo(Tree, grabberProjects);
+        }
+
         CollectionViewSource.GetDefaultView(Jobs).Filter = IncludeJob;
         Progress = new DispatcherProgress(this);
     }
@@ -75,7 +84,7 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Jobs loaded from storage, in repository order.</summary>
     public ObservableCollection<DownloadItemViewModel> Jobs { get; }
 
-    /// <summary>Categories, then queues, then an empty Grabber projects node.</summary>
+    /// <summary>Categories, then queues, then the grabber folder and its saved projects.</summary>
     public ObservableCollection<TreeNodeViewModel> Tree { get; }
 
     /// <summary>Add, start, stop, and delete commands bound by the main window.</summary>
@@ -410,6 +419,8 @@ public sealed class MainViewModel : ObservableObject
         {
             TreeNodeKind.Category => selected.Id is Guid categoryId && job.CategoryId == categoryId,
             TreeNodeKind.Queue => selected.Id is Guid queueId && job.QueueId == queueId,
+            TreeNodeKind.GrabberProjects => true,
+            TreeNodeKind.GrabberProject => true,
             _ => true,
         };
     }

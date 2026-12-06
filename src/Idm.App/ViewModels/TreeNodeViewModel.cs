@@ -11,15 +11,19 @@ public enum TreeNodeKind
     /// <summary>One queue. Selecting it filters the list by queue id.</summary>
     Queue,
 
-    /// <summary>Grabber projects. No projects are loaded yet.</summary>
+    /// <summary>The grabber folder. Its children are saved projects.</summary>
     GrabberProjects,
+
+    /// <summary>One saved grabber project.</summary>
+    GrabberProject,
 }
 
 /// <summary>
 /// One row in the category tree.
-/// A grabber node may contain children later. Categories and queues are leaves.
+/// The grabber folder contains one child for each saved project.
+/// Categories, queues, and grabber projects are leaves.
 /// </summary>
-public sealed class TreeNodeViewModel
+public class TreeNodeViewModel
 {
     /// <summary>
     /// Stores a tree row. <paramref name="allowChildren"/> is set for the empty grabber node.
@@ -44,7 +48,7 @@ public sealed class TreeNodeViewModel
     /// <summary>How selection filters the job list.</summary>
     public TreeNodeKind Kind { get; }
 
-    /// <summary>Category or queue id. Empty for the grabber node.</summary>
+    /// <summary>Category, queue, or grabber project id. Empty for the grabber folder.</summary>
     public Guid? Id { get; }
 
     /// <summary>

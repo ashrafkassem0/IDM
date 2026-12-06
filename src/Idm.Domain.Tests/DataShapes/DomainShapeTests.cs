@@ -68,7 +68,9 @@ public class DomainShapeTests
             template: "Site mirror",
             startAt: start,
             stopAt: stop,
-            runState: GrabberRunState.OpenAndStopped);
+            runState: GrabberRunState.OpenAndStopped,
+            minimumFileBytes: 128,
+            maximumFileBytes: 4096);
         exitPages.Clear();
         pageFilters.Clear();
         fileFilters.Clear();
@@ -86,6 +88,8 @@ public class DomainShapeTests
         Assert.False(project.OverwriteExisting);
         Assert.Equal(["*/docs/*"], project.PageFilters);
         Assert.Equal(["*.pdf", "image*.jpg"], project.FileFilters);
+        Assert.Equal(128, project.MinimumFileBytes);
+        Assert.Equal(4096, project.MaximumFileBytes);
         Assert.Equal(2, project.CurrentSiteDepth);
         Assert.Equal(0, project.OtherSitesDepth);
         Assert.Equal(start, project.StartAt);
