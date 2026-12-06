@@ -51,7 +51,9 @@ public sealed class SqliteSettingsStore : ISettingsStore
             ReadStringList(rows, SettingsKeys.ProxyBypass),
             ReadOptionalText(rows, SettingsKeys.ProxyScript),
             ReadOptionalText(rows, SettingsKeys.SystemProxy),
-            ReadSchemeProxies(rows));
+            ReadSchemeProxies(rows),
+            ReadOptionalText(rows, SettingsKeys.AntivirusExecutable),
+            ReadOptionalText(rows, SettingsKeys.AntivirusArguments));
     }
 
     /// <inheritdoc />
@@ -77,6 +79,8 @@ public sealed class SqliteSettingsStore : ISettingsStore
         Write(SettingsKeys.ProxyScript, JsonSerializer.Serialize(settings.ProxyScript, JsonOptions), transaction);
         Write(SettingsKeys.SystemProxy, JsonSerializer.Serialize(settings.SystemProxy, JsonOptions), transaction);
         Write(SettingsKeys.SchemeProxies, JsonSerializer.Serialize(settings.SchemeProxies, JsonOptions), transaction);
+        Write(SettingsKeys.AntivirusExecutable, JsonSerializer.Serialize(settings.AntivirusExecutablePath, JsonOptions), transaction);
+        Write(SettingsKeys.AntivirusArguments, JsonSerializer.Serialize(settings.AntivirusArgumentTemplate, JsonOptions), transaction);
         transaction.Commit();
     }
 

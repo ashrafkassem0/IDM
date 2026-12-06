@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS Downloads (
     ETag TEXT NULL,
     LastModified TEXT NULL,
     CategoryId TEXT NULL,
-    SecretRefId TEXT NULL
+    SecretRefId TEXT NULL,
+    ScanResult TEXT NULL
 );
 
 CREATE TABLE IF NOT EXISTS Segments (

@@ -124,6 +124,9 @@ public sealed record AppSettings
     /// A null <paramref name="proxyBypass"/> or <paramref name="schemeProxies"/> stores an empty list.
     /// A null or blank <paramref name="proxyScript"/> stores an empty script, which means no script is configured.
     /// A null or blank <paramref name="systemProxy"/> stores an empty string, which means no system proxy was copied.
+    /// A null or blank <paramref name="antivirusExecutablePath"/> stores an empty path, which means no scanner runs.
+    /// A null or blank <paramref name="antivirusArgumentTemplate"/> stores an empty template.
+    /// An empty template means the finished file is passed as the only argument.
     /// </summary>
     public AppSettings(
         IReadOnlyList<string> captureExtensions,
@@ -142,7 +145,9 @@ public sealed record AppSettings
         IReadOnlyList<string>? proxyBypass = null,
         string? proxyScript = null,
         string? systemProxy = null,
-        IReadOnlyList<SchemeProxy>? schemeProxies = null)
+        IReadOnlyList<SchemeProxy>? schemeProxies = null,
+        string? antivirusExecutablePath = null,
+        string? antivirusArgumentTemplate = null)
     {
         if (!Enum.IsDefined(theme))
         {
@@ -184,6 +189,8 @@ public sealed record AppSettings
         ProxyScript = NormalizeOptionalText(proxyScript);
         SystemProxy = NormalizeOptionalText(systemProxy);
         SchemeProxies = ListCopies.Items(schemeProxies ?? [], nameof(schemeProxies));
+        AntivirusExecutablePath = NormalizeOptionalText(antivirusExecutablePath);
+        AntivirusArgumentTemplate = NormalizeOptionalText(antivirusArgumentTemplate);
     }
 
     /// <summary>
@@ -231,7 +238,9 @@ public sealed record AppSettings
             ProxyBypass,
             ProxyScript,
             SystemProxy,
-            SchemeProxies);
+            SchemeProxies,
+            AntivirusExecutablePath,
+            AntivirusArgumentTemplate);
     }
 
     /// <summary>Extensions captured from the browser.</summary>
@@ -311,6 +320,19 @@ public sealed record AppSettings
     /// Empty until the user adds one. No password is stored on an entry.
     /// </summary>
     public IReadOnlyList<SchemeProxy> SchemeProxies { get; }
+
+    /// <summary>
+    /// Executable started after a download is in its category folder.
+    /// Empty until the user chooses one, and an empty path means no scanner runs.
+    /// </summary>
+    public string AntivirusExecutablePath { get; }
+
+    /// <summary>
+    /// Arguments for <see cref="AntivirusExecutablePath"/>.
+    /// The token <c>[File]</c> stands for the finished file as one argument.
+    /// Empty until the user sets one. An empty template passes only that path.
+    /// </summary>
+    public string AntivirusArgumentTemplate { get; }
 
     /// <summary>Blank text is stored empty.</summary>
     private static string NormalizeOptionalText(string? value)

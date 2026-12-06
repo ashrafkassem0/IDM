@@ -41,6 +41,7 @@ public class DownloadJobTests
         Assert.Equal("\"v1\"", job.ETag);
         Assert.Equal(modified, job.LastModified);
         Assert.Null(job.SecretRefId);
+        Assert.Null(job.ScanResult);
 
         var uncategorized = new DownloadJob(
             Guid.NewGuid(),

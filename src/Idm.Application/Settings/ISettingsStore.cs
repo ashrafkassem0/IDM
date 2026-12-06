@@ -62,6 +62,16 @@ public static class SettingsKeys
 
     /// <summary>JSON array of manual proxies, one address per scheme. An entry has no password.</summary>
     public const string SchemeProxies = "scheme-proxies";
+
+    /// <summary>JSON string path of the scanner executable. An empty string scans nothing.</summary>
+    public const string AntivirusExecutable = "antivirus-executable";
+
+    /// <summary>
+    /// JSON string of scanner arguments.
+    /// The token <c>[File]</c> is the finished file as one argument.
+    /// An empty string means that path is the only argument.
+    /// </summary>
+    public const string AntivirusArguments = "antivirus-arguments";
 }
 
 /// <summary>
@@ -82,6 +92,7 @@ public interface ISettingsStore
     /// User project templates default to an empty list.
     /// Proxy bypass and per-scheme proxies default to empty lists.
     /// The configuration script and the copied system proxy default to empty.
+    /// The scanner executable path and its argument template default to empty.
     /// </summary>
     AppSettings Load();
 

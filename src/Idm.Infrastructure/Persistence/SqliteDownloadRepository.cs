@@ -25,7 +25,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
     {
         ArgumentNullException.ThrowIfNull(database);
         _database = database;
-        EnsureSecretRefColumn();
+        EnsureOptionalColumns();
     }
 
     /// <inheritdoc />
@@ -74,7 +74,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
         command.CommandText =
             """
             SELECT Id, State, Url, TempPath, FinalPath, TotalBytes, ReceivedBytes,
-                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId, SecretRefId
+                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId, SecretRefId, ScanResult
             FROM Downloads
             WHERE State = $state
             ORDER BY Id;
@@ -90,7 +90,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
         command.CommandText =
             """
             SELECT Id, State, Url, TempPath, FinalPath, TotalBytes, ReceivedBytes,
-                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId, SecretRefId
+                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId, SecretRefId, ScanResult
             FROM Downloads
             ORDER BY Id;
             """;
@@ -127,10 +127,10 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
             """
             INSERT INTO Downloads (
                 Id, State, Url, TempPath, FinalPath, TotalBytes, ReceivedBytes,
-                QueueId, Attempts, Protocol, ETag, LastModified, CategoryId, SecretRefId)
+                QueueId, Attempts, Protocol, ETag, LastModified, CategoryId, SecretRefId, ScanResult)
             VALUES (
                 $id, $state, $url, $tempPath, $finalPath, $totalBytes, $receivedBytes,
-                $queueId, $attempts, $protocol, $etag, $lastModified, $categoryId, $secretRefId);
+                $queueId, $attempts, $protocol, $etag, $lastModified, $categoryId, $secretRefId, $scanResult);
             """;
         BindJob(command, job);
         command.ExecuteNonQuery();
@@ -154,7 +154,8 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
                 ETag = $etag,
                 LastModified = $lastModified,
                 CategoryId = $categoryId,
-                SecretRefId = $secretRefId
+                SecretRefId = $secretRefId,
+                ScanResult = $scanResult
             WHERE Id = $id;
             """;
         BindJob(command, job);
@@ -198,7 +199,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
         command.CommandText =
             """
             SELECT Id, State, Url, TempPath, FinalPath, TotalBytes, ReceivedBytes,
-                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId, SecretRefId
+                   QueueId, Attempts, Protocol, ETag, LastModified, CategoryId, SecretRefId, ScanResult
             FROM Downloads
             WHERE Id = $id;
             """;
@@ -256,6 +257,7 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
         AddText(command, "$lastModified", FormatTimestamp(job.LastModified));
         AddText(command, "$categoryId", job.CategoryId is Guid categoryId ? FormatGuid(categoryId) : null);
         AddText(command, "$secretRefId", job.SecretRefId);
+        AddText(command, "$scanResult", job.ScanResult);
     }
 
     private static DownloadJob ReadJob(SqliteDataReader reader)
@@ -274,7 +276,8 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
             etag: ReadNullableString(reader, 10),
             lastModified: ReadTimestamp(reader, 11),
             categoryId: ReadNullableGuid(reader, 12),
-            secretRefId: ReadNullableString(reader, 13));
+            secretRefId: ReadNullableString(reader, 13),
+            scanResult: ReadNullableString(reader, 14));
     }
 
     private static Segment ReadSegment(SqliteDataReader reader)
@@ -288,7 +291,11 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
             ReadNullableString(reader, 5));
     }
 
-    private void EnsureSecretRefColumn()
+    /// <summary>
+    /// Adds columns introduced after the first schema file.
+    /// A database already at schema version 1 does not run that file again.
+    /// </summary>
+    private void EnsureOptionalColumns()
     {
         var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using (var command = CreateCommand())
@@ -301,13 +308,19 @@ public sealed class SqliteDownloadRepository : IDownloadRepository
             }
         }
 
-        if (present.Contains("SecretRefId"))
+        EnsureColumn(present, "SecretRefId", "ALTER TABLE Downloads ADD COLUMN SecretRefId TEXT NULL;");
+        EnsureColumn(present, "ScanResult", "ALTER TABLE Downloads ADD COLUMN ScanResult TEXT NULL;");
+    }
+
+    private void EnsureColumn(HashSet<string> present, string name, string sql)
+    {
+        if (present.Contains(name))
         {
             return;
         }
 
         using var alter = CreateCommand();
-        alter.CommandText = "ALTER TABLE Downloads ADD COLUMN SecretRefId TEXT NULL;";
+        alter.CommandText = sql;
         alter.ExecuteNonQuery();
     }
 

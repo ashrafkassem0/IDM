@@ -120,6 +120,8 @@ public class DomainShapeTests
         Assert.True(settings.SilentMode);
         Assert.Equal(string.Empty, settings.CompletionSoundPath);
         Assert.Equal(string.Empty, settings.FailureSoundPath);
+        Assert.Equal(string.Empty, settings.AntivirusExecutablePath);
+        Assert.Equal(string.Empty, settings.AntivirusArgumentTemplate);
         Assert.Equal(AppSettings.DefaultForceCaptureKey, settings.ForceCaptureKey);
         Assert.Equal("Ctrl", settings.ForceCaptureKey);
         Assert.Equal(AppSettings.DefaultPreventCaptureKey, settings.PreventCaptureKey);
@@ -164,7 +166,9 @@ public class DomainShapeTests
             proxyBypass: ["localhost", "*.example.com"],
             proxyScript: " http://127.0.0.1/proxy.pac ",
             systemProxy: " http=127.0.0.1:8080 ",
-            schemeProxies: proxies);
+            schemeProxies: proxies,
+            antivirusExecutablePath: @" C:\Tools\scan.exe ",
+            antivirusArgumentTemplate: " [File] /quiet ");
         proxies.Clear();
 
         Assert.Equal(["localhost", "*.example.com"], settings.ProxyBypass);
@@ -185,6 +189,8 @@ public class DomainShapeTests
         Assert.Equal(settings.ProxyScript, kept.ProxyScript);
         Assert.Equal(settings.SystemProxy, kept.SystemProxy);
         Assert.Equal(settings.SchemeProxies, kept.SchemeProxies);
+        Assert.Equal(@"C:\Tools\scan.exe", kept.AntivirusExecutablePath);
+        Assert.Equal("[File] /quiet", kept.AntivirusArgumentTemplate);
 
         Assert.Throws<ArgumentException>(() => new SchemeProxy(" ", "127.0.0.1:80"));
         Assert.Throws<ArgumentException>(() => new SchemeProxy("https", " "));

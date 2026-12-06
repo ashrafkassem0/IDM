@@ -11,15 +11,20 @@ public sealed class DownloadCompletedEventArgs : EventArgs
     /// <summary>
     /// Records the finished job, the path the file was moved to, and when completion was published.
     /// </summary>
-    public DownloadCompletedEventArgs(Guid jobId, string finalPath, DateTimeOffset completedAt)
+    public DownloadCompletedEventArgs(DownloadJob job, string finalPath, DateTimeOffset completedAt)
     {
+        ArgumentNullException.ThrowIfNull(job);
         ArgumentException.ThrowIfNullOrWhiteSpace(finalPath);
-        JobId = jobId;
+        Job = job;
+        JobId = job.Id;
         FinalPath = finalPath;
         CompletedAt = completedAt;
     }
 
-    /// <summary>Job that finished.</summary>
+    /// <summary>Job that finished. A listener may record a scan result on this instance.</summary>
+    public DownloadJob Job { get; }
+
+    /// <summary>Identifier of <see cref="Job"/>.</summary>
     public Guid JobId { get; }
 
     /// <summary>Path of the file in the category folder, including a <c>_2</c> suffix when one was required.</summary>

@@ -1,0 +1,327 @@
+<!DOCTYPE html><html lang="ar" dir="rtl" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نافذة تفاصيل التحميل الفعّال — IDM Studio 7.0</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'obsidian-bg': '#0D1117',
+            'obsidian-surface': '#131922',
+            'obsidian-card': '#19212D',
+            'obsidian-elevated': '#212B3A',
+            'obsidian-border': '#293548',
+            'ink-primary': '#F1F5F9',
+            'ink-secondary': '#94A3B8',
+            'coral-cta': '#FB923C',
+            'coral-hover': '#FDBA74',
+            'coral-ink': '#0D1117',
+            'sky-accent': '#38BDF8',
+            'sky-soft': '#16283B',
+            'amber-accent': '#FBBF24',
+            'amber-soft': '#2B2212',
+            'rose-danger': '#FB7185',
+            'rose-soft': '#2D161F',
+            'indigo-soft': '#1D243B',
+            'indigo-accent': '#818CF8',
+          },
+          fontFamily: {
+            'headline': ['"Cairo"', 'sans-serif'],
+            'body': ['"Cairo"', 'sans-serif'],
+            'label': ['"Cairo"', 'sans-serif'],
+            'mono': ['"Fira Code"', 'monospace'],
+          },
+          fontSize: {
+            'headline-lg': ['22px', { lineHeight: '30px', fontWeight: '700' }],
+            'title-md': ['15px', { lineHeight: '22px', fontWeight: '700' }],
+            'body-md': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+            'body-sm': ['12px', { lineHeight: '18px', fontWeight: '500' }],
+            'label-lg': ['13px', { lineHeight: '18px', fontWeight: '700' }],
+            'label-sm': ['12px', { lineHeight: '16px', fontWeight: '700' }],
+            'mono-md': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+            'mono-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '12px',
+            'gutter-lg': '16px',
+            'gutter-xl': '24px',
+          },
+          borderRadius: {
+            'sm': '4px',
+            'DEFAULT': '8px',
+            'md': '10px',
+            'lg': '14px',
+            'full': '9999px',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&amp;family=Fira+Code:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-obsidian-bg text-ink-primary font-body antialiased">
+
+  <div class="min-h-[1024px] flex items-center justify-center p-gutter-xl bg-obsidian-bg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Active Download Progress Dialog Window -->
+    <section aria-label="نافذة تفاصيل التحميل الفعّال" class="w-full max-w-4xl rounded-lg bg-obsidian-surface border border-obsidian-border overflow-hidden flex flex-col">
+      <!-- 1. Window Header -->
+      <header class="flex items-center justify-between px-gutter-lg py-gutter-md bg-obsidian-card border-b border-obsidian-border">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-sky-soft text-sky-accent border border-obsidian-border">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">downloading</span>
+          </span>
+          <div class="flex items-center gap-gutter-sm">
+            <h1 data-design-text-token="title-md" class="font-headline text-title-md text-ink-primary">
+              جاري التحميل 64%
+            </h1>
+            <span class="text-ink-secondary" aria-hidden="true">—</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-sky-accent" dir="ltr">
+              Ubuntu-24.04.1-Desktop-AMD64.iso
+            </span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-xs">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="تصغير" class="inline-flex items-center justify-center w-8 h-8 rounded text-ink-secondary hover:bg-obsidian-elevated hover:text-ink-primary cursor-pointer">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">minimize</span>
+          </button>
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="إغلاق" class="inline-flex items-center justify-center w-8 h-8 rounded text-ink-secondary hover:bg-rose-soft hover:text-rose-danger cursor-pointer">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 2. Classic IDM 3-Tab Navigation -->
+      <nav aria-label="تبويبات تفاصيل التحميل" class="flex items-center gap-gutter-xs px-gutter-lg pt-gutter-md bg-obsidian-card border-b border-obsidian-border">
+        <button type="button" data-tab="status" aria-selected="true" class="tab-btn px-gutter-lg py-gutter-sm rounded-t bg-obsidian-surface text-coral-cta border-t border-x border-obsidian-border cursor-pointer">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">حالة التحميل</span>
+        </button>
+        <button type="button" data-tab="limiter" aria-selected="false" class="tab-btn px-gutter-lg py-gutter-sm rounded-t text-ink-secondary hover:text-ink-primary cursor-pointer">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">محدد السرعة</span>
+        </button>
+        <button type="button" data-tab="completion" aria-selected="false" class="tab-btn px-gutter-lg py-gutter-sm rounded-t text-ink-secondary hover:text-ink-primary cursor-pointer">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">خيارات عند الاكتمال</span>
+        </button>
+      </nav>
+
+      <!-- 3. Tab Panel: Download Status -->
+      <main id="panel-status" class="tab-panel p-gutter-lg flex flex-col gap-gutter-lg">
+
+        <!-- Source URL & Save Location -->
+        <div class="rounded bg-obsidian-card border border-obsidian-border p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="material-symbols-outlined text-body-md text-ink-secondary shrink-0" aria-hidden="true">link</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink-secondary truncate" dir="ltr">
+                https://releases.ubuntu.com/24.04.1/ubuntu-24.04.1-desktop-amd64.iso
+              </span>
+            </div>
+            <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-sky-soft text-sky-accent shrink-0">
+              <span class="inline-block w-2 h-2 rounded-full bg-sky-accent" aria-hidden="true"></span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">الاستئناف مدعوم</span>
+            </span>
+          </div>
+          <div class="flex items-center gap-gutter-sm text-ink-secondary">
+            <span class="material-symbols-outlined text-body-md shrink-0" aria-hidden="true">folder</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm truncate" dir="ltr">
+              C:\Users\Downloads\Programs\Ubuntu-24.04.1-Desktop-AMD64.iso
+            </span>
+          </div>
+        </div>
+
+        <!-- Key Telemetry Cards Grid -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+          <div class="rounded bg-obsidian-card border border-obsidian-border p-gutter-md flex flex-col gap-gutter-xs">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-ink-secondary">الحجم والمُحمّل</span>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-ink-primary tabular-nums" dir="ltr">3.65 / 5.70 GB</span>
+          </div>
+
+          <div class="rounded bg-obsidian-card border border-obsidian-border p-gutter-md flex flex-col gap-gutter-xs">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-ink-secondary">سرعة النقل الحالية</span>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-sky-accent tabular-nums" dir="ltr">11.4 MB/s</span>
+          </div>
+
+          <div class="rounded bg-obsidian-card border border-obsidian-border p-gutter-md flex flex-col gap-gutter-xs">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-ink-secondary">الوقت المتبقي</span>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-coral-cta tabular-nums" dir="ltr">02:18</span>
+          </div>
+
+          <div class="rounded bg-obsidian-card border border-obsidian-border p-gutter-md flex flex-col gap-gutter-xs">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-ink-secondary">حالة الاتصال</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-ink-primary">استلام البيانات (16 اتصال)</span>
+          </div>
+        </div>
+
+        <!-- Overall Progress Bar + Sparkline -->
+        <div class="rounded bg-obsidian-card border border-obsidian-border p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-ink-primary">التقدم الإجمالي للتحميل</span>
+            <span data-design-text-token="mono-md" class="font-mono text-mono-md text-sky-accent tabular-nums">64.0%</span>
+          </div>
+          <div class="w-full h-3 rounded-full bg-obsidian-bg border border-obsidian-border overflow-hidden">
+            <div class="h-full bg-sky-accent rounded-full" style="width: 64%;"></div>
+          </div>
+          <div class="flex items-center justify-between pt-gutter-xs">
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-ink-secondary">تجزئة الملف: 8 أجزاء متوازية نشطة</span>
+            <svg width="140" height="24" viewBox="0 0 140 24" fill="none" aria-hidden="true">
+              <path d="M2 20 L20 16 L38 18 L56 12 L74 14 L92 8 L110 10 L128 5 L138 6" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+              <circle cx="138" cy="6" r="3" fill="#FB923C"></circle>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Multi-Connection Segments Breakdown Table -->
+        <div class="rounded bg-obsidian-card border border-obsidian-border overflow-hidden">
+          <div class="px-gutter-md py-gutter-sm bg-obsidian-elevated border-b border-obsidian-border flex items-center justify-between">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-ink-primary">تفاصيل اتصالات التجزئة (8 أجزاء)</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink-secondary">HTTP/2 • TLS 1.3</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-right">
+              <thead class="bg-obsidian-surface border-b border-obsidian-border">
+                <tr>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-ink-secondary"><span data-design-text-token="label-sm">#</span></th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-ink-secondary"><span data-design-text-token="label-sm">المحمّل</span></th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-ink-secondary"><span data-design-text-token="label-sm">تقدم الجزء</span></th>
+                  <th scope="col" class="px-gutter-md py-gutter-xs font-label text-label-sm text-ink-secondary"><span data-design-text-token="label-sm">الحالة</span></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-obsidian-border">
+                <tr>
+                  <td class="px-gutter-md py-gutter-xs"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink-secondary">01</span></td>
+                  <td class="px-gutter-md py-gutter-xs tabular-nums"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink-primary" dir="ltr">512.0 MB</span></td>
+                  <td class="px-gutter-md py-gutter-xs w-48">
+                    <div class="w-full h-1.5 rounded-full bg-obsidian-bg overflow-hidden"><div class="h-full bg-sky-accent rounded-full" style="width: 78%;"></div></div>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs"><span data-design-text-token="body-sm" class="font-body text-body-sm text-sky-accent">استلام البيانات...</span></td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-gutter-xs"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink-secondary">02</span></td>
+                  <td class="px-gutter-md py-gutter-xs tabular-nums"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink-primary" dir="ltr">486.4 MB</span></td>
+                  <td class="px-gutter-md py-gutter-xs w-48">
+                    <div class="w-full h-1.5 rounded-full bg-obsidian-bg overflow-hidden"><div class="h-full bg-sky-accent rounded-full" style="width: 68%;"></div></div>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs"><span data-design-text-token="body-sm" class="font-body text-body-sm text-sky-accent">استلام البيانات...</span></td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-gutter-xs"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink-secondary">03</span></td>
+                  <td class="px-gutter-md py-gutter-xs tabular-nums"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink-primary" dir="ltr">455.2 MB</span></td>
+                  <td class="px-gutter-md py-gutter-xs w-48">
+                    <div class="w-full h-1.5 rounded-full bg-obsidian-bg overflow-hidden"><div class="h-full bg-sky-accent rounded-full" style="width: 62%;"></div></div>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs"><span data-design-text-token="body-sm" class="font-body text-body-sm text-sky-accent">استلام البيانات...</span></td>
+                </tr>
+                <tr>
+                  <td class="px-gutter-md py-gutter-xs"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink-secondary">04</span></td>
+                  <td class="px-gutter-md py-gutter-xs tabular-nums"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink-primary" dir="ltr">412.8 MB</span></td>
+                  <td class="px-gutter-md py-gutter-xs w-48">
+                    <div class="w-full h-1.5 rounded-full bg-obsidian-bg overflow-hidden"><div class="h-full bg-sky-accent rounded-full" style="width: 55%;"></div></div>
+                  </td>
+                  <td class="px-gutter-md py-gutter-xs"><span data-design-text-token="body-sm" class="font-body text-body-sm text-sky-accent">استلام البيانات...</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+
+      <!-- Tab Panel: Speed Limiter (hidden by default) -->
+      <div id="panel-limiter" class="tab-panel hidden p-gutter-lg flex flex-col gap-gutter-md">
+        <label class="flex items-center gap-gutter-sm cursor-pointer">
+          <input type="checkbox" class="rounded-sm bg-obsidian-bg border-obsidian-border text-coral-cta focus:ring-coral-cta">
+          <span data-design-text-token="body-md" class="font-body text-body-md text-ink-primary">تفعيل محدد السرعة لهذا الملف</span>
+        </label>
+        <div class="flex items-center gap-gutter-sm">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-ink-secondary">الحد الأقصى للسرعة:</span>
+          <input type="number" value="5" class="w-24 rounded bg-obsidian-bg border border-obsidian-border font-mono text-mono-sm text-ink-primary">
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-ink-secondary">MB/s</span>
+        </div>
+      </div>
+
+      <!-- Tab Panel: Completion Options (hidden by default) -->
+      <div id="panel-completion" class="tab-panel hidden p-gutter-lg flex flex-col gap-gutter-sm">
+        <label class="flex items-center gap-gutter-sm cursor-pointer">
+          <input type="checkbox" checked class="rounded-sm bg-obsidian-bg border-obsidian-border text-coral-cta focus:ring-coral-cta">
+          <span data-design-text-token="body-md" class="font-body text-body-md text-ink-primary">إظهار إشعار عند اكتمال التحميل</span>
+        </label>
+        <label class="flex items-center gap-gutter-sm cursor-pointer">
+          <input type="checkbox" class="rounded-sm bg-obsidian-bg border-obsidian-border text-coral-cta focus:ring-coral-cta">
+          <span data-design-text-token="body-md" class="font-body text-body-md text-ink-primary">فتح المجلد تلقائياً بعد الاكتمال</span>
+        </label>
+        <label class="flex items-center gap-gutter-sm cursor-pointer">
+          <input type="checkbox" class="rounded-sm bg-obsidian-bg border-obsidian-border text-coral-cta focus:ring-coral-cta">
+          <span data-design-text-token="body-md" class="font-body text-body-md text-ink-primary">إيقاف تشغيل الكمبيوتر بعد اكتمال جميع القوائم</span>
+        </label>
+      </div>
+
+      <!-- 4. Dialog Footer Actions -->
+      <footer class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md bg-obsidian-card border-t border-obsidian-border">
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-obsidian-elevated text-ink-secondary border border-obsidian-border hover:text-ink-primary cursor-pointer">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">visibility_off</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">إخفاء في الخلفية</span>
+        </button>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button data-component-id="button-destructive" data-component-type="button" data-component-variant="destructive" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded bg-rose-soft text-rose-danger border border-obsidian-border hover:bg-obsidian-elevated cursor-pointer">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">cancel</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">إلغاء</span>
+          </button>
+
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded bg-coral-cta text-coral-ink hover:bg-coral-hover cursor-pointer">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">pause</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">إيقاف مؤقت</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+  </div>
+
+  <script>
+    (function () {
+      const tabs = document.querySelectorAll('.tab-btn');
+      const panels = document.querySelectorAll('.tab-panel');
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const target = tab.dataset.tab;
+          tabs.forEach((t) => {
+            t.setAttribute('aria-selected', 'false');
+            t.classList.remove('bg-obsidian-surface', 'text-coral-cta', 'border-t', 'border-x', 'border-obsidian-border');
+            t.classList.add('text-ink-secondary');
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.classList.add('bg-obsidian-surface', 'text-coral-cta', 'border-t', 'border-x', 'border-obsidian-border');
+          tab.classList.remove('text-ink-secondary');
+
+          panels.forEach((p) => {
+            p.classList.toggle('hidden', p.id !== `panel-${target}`);
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

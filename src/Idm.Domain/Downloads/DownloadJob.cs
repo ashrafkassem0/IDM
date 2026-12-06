@@ -36,7 +36,8 @@ public sealed class DownloadJob
         string? etag = null,
         DateTimeOffset? lastModified = null,
         Guid? categoryId = null,
-        string? secretRefId = null)
+        string? secretRefId = null,
+        string? scanResult = null)
     {
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(tempPath);
@@ -56,6 +57,7 @@ public sealed class DownloadJob
         ETag = etag;
         LastModified = lastModified;
         SecretRefId = secretRefId;
+        ScanResult = string.IsNullOrWhiteSpace(scanResult) ? null : scanResult.Trim();
     }
 
     /// <summary>Identity of this job.</summary>
@@ -116,4 +118,10 @@ public sealed class DownloadJob
             _secretRefId = value;
         }
     }
+
+    /// <summary>
+    /// Text written after an external scanner finishes.
+    /// Null until a scan result is recorded. A failed scan does not remove the finished file.
+    /// </summary>
+    public string? ScanResult { get; set; }
 }

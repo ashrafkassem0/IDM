@@ -48,7 +48,9 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             completionSoundPath: @"C:\Windows\Media\tada.wav",
             failureSoundPath: @"C:\Windows\Media\chord.wav",
             forceCaptureKey: "Shift",
-            preventCaptureKey: "Meta");
+            preventCaptureKey: "Meta",
+            antivirusExecutablePath: @"C:\Tools\scan.exe",
+            antivirusArgumentTemplate: "[File] /quiet");
 
         using (var db = new IdmDb(path))
         {
@@ -78,9 +80,13 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             Assert.Equal(string.Empty, loaded.ProxyScript);
             Assert.Equal(string.Empty, loaded.SystemProxy);
             Assert.Empty(loaded.SchemeProxies);
+            Assert.Equal(@"C:\Tools\scan.exe", loaded.AntivirusExecutablePath);
+            Assert.Equal("[File] /quiet", loaded.AntivirusArgumentTemplate);
 
             Assert.Equal(
                 [
+                    SettingsKeys.AntivirusArguments,
+                    SettingsKeys.AntivirusExecutable,
                     SettingsKeys.CaptureExtensions,
                     SettingsKeys.CompletionSound,
                     SettingsKeys.ConnectionExceptions,
@@ -148,6 +154,8 @@ public sealed class SqliteSettingsStoreTests : IDisposable
             Assert.Equal(string.Empty, loaded.ProxyScript);
             Assert.Equal(string.Empty, loaded.SystemProxy);
             Assert.Empty(loaded.SchemeProxies);
+            Assert.Equal(string.Empty, loaded.AntivirusExecutablePath);
+            Assert.Equal(string.Empty, loaded.AntivirusArgumentTemplate);
 
             Assert.Equal(themeJson, ReadValue(db, SettingsKeys.Theme));
             Assert.Equal(corruptQuota, ReadValue(db, SettingsKeys.Quota));

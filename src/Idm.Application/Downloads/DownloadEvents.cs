@@ -41,7 +41,7 @@ public sealed class DownloadEvents : IDownloadEvents
             }
 
             job.State = virusScanningEnabled ? DownloadState.Scanning : DownloadState.Completed;
-            notice = new DownloadCompletedEventArgs(job.Id, finalPath, DateTimeOffset.UtcNow);
+            notice = new DownloadCompletedEventArgs(job, finalPath, DateTimeOffset.UtcNow);
             handler = DownloadCompleted;
         }
 
