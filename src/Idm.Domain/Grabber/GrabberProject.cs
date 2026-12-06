@@ -23,10 +23,13 @@ public enum GrabberRunState
     /// <summary>The project is closed.</summary>
     Closed,
 
-    /// <summary>A wizard step is open.</summary>
+    /// <summary>A wizard step is open. The scheduler does not start a project in this state.</summary>
     WizardOpen,
 
-    /// <summary>A pass is in progress.</summary>
+    /// <summary>
+    /// A pass is in progress.
+    /// This is the running state: the scheduler does not start a project while it is exploring.
+    /// </summary>
     Exploring,
 
     /// <summary>The project is open on its main action and stopped.</summary>

@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using System.Text;
+using Idm.Application;
 using Idm.Application.Ipc;
 using Idm.Domain.Queues;
 using Idm.Infrastructure.Ipc;

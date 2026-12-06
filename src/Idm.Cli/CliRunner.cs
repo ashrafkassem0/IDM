@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Idm.Application;
 using Idm.Application.Intake;
 using Idm.Application.Ipc;
 using Idm.Domain.Queues;
@@ -266,17 +267,6 @@ public sealed class CliRunner
             }
         }
     }
-}
-
-/// <summary>
-/// Receives a queue completion action after a command succeeds.
-/// Hang-up is <see cref="QueueCompletion.DisconnectModem"/>. Calling this does not open a connection.
-/// <see cref="CommandLineParser"/> does not use this type.
-/// </summary>
-public interface ICompletionActions
-{
-    /// <summary>Requests <paramref name="action"/> once the working instance has accepted the command.</summary>
-    void Request(QueueCompletion action);
 }
 
 /// <summary>

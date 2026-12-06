@@ -20,7 +20,9 @@ public enum QueueMode
     Sync,
 }
 
-/// <summary>What happens after a queue finishes, when the user did not stop it.</summary>
+/// <summary>
+/// What happens after a queue or a scheduled grabber project finishes, when the user did not stop it.
+/// </summary>
 public enum QueueCompletion
 {
     /// <summary>Leave the computer as it is.</summary>
@@ -34,6 +36,12 @@ public enum QueueCompletion
 
     /// <summary>Start the file the user named for this queue.</summary>
     RunFile,
+
+    /// <summary>
+    /// Leave the program.
+    /// The grabber scheduler requests this action. It does not exit the process itself.
+    /// </summary>
+    ExitProgram,
 }
 
 /// <summary>
