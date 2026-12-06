@@ -13,7 +13,12 @@
   "permissions": [
     "nativeMessaging",
     "contextMenus",
-    "storage"
+    "storage",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
   ],
   "background": {
     "scripts": [

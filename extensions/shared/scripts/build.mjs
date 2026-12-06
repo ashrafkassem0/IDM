@@ -20,7 +20,7 @@ if (compiled.status !== 0) {
 
 flattenCompiledModules(distRoot);
 
-const modules = ["browserApi.js", "intake.js", "captureRules.js", "background.js", "intent.js"];
+const modules = ["browserApi.js", "intake.js", "captureRules.js", "background.js", "intent.js", "mediaWatch.js", "qualityList.js"];
 for (const folder of [chromiumRoot, firefoxRoot]) {
     for (const fileName of modules) {
         copyFileSync(join(distRoot, fileName), join(folder, fileName));
@@ -44,7 +44,10 @@ function flattenCompiledModules(outputRoot) {
         }
 
         const source = readFileSync(join(nested, name), "utf8");
-        const rewritten = source.replaceAll('from "../intent.js"', 'from "./intent.js"');
+        const rewritten = source
+            .replaceAll('from "../intent.js"', 'from "./intent.js"')
+            .replaceAll('from "../mediaWatch.js"', 'from "./mediaWatch.js"')
+            .replaceAll('from "../qualityList.js"', 'from "./qualityList.js"');
         writeFileSync(join(outputRoot, name), rewritten);
     }
 

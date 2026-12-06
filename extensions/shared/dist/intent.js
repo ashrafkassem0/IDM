@@ -10,6 +10,8 @@ export const IntentField = {
     cookieHeader: "cookieHeader",
 };
 const clickSources = new Set(["BrowserClick", "ContextMenu"]);
+/** Native source name for a quality chosen in the video panel. Matches IntentSource.VideoPanel. */
+export const VideoPanelSource = "VideoPanel";
 export function isUserClickSource(source) {
     return clickSources.has(source);
 }
@@ -29,6 +31,35 @@ export function createBrowserIntent(input) {
         assign(message, IntentField.cookieHeader, input.cookieHeader);
     }
     return message;
+}
+/**
+ * One VideoPanel message for the host. The download URL is the media address.
+ * The page address is the referrer and is never used as the download URL.
+ * A server file name is the suggestion when one was sent. Otherwise the page title is the suggestion.
+ * The file-info dialog edits that name. No byte range is included, so the file starts at the beginning.
+ * This function does not build a video-host address from an id and does not download the file.
+ */
+export function createVideoPanelIntent(input) {
+    const serverName = input.serverFileName?.trim() ?? "";
+    let suggestedFileName;
+    if (serverName.length > 0) {
+        suggestedFileName = serverName;
+    }
+    else {
+        const pageTitle = input.pageTitle?.trim() ?? "";
+        if (pageTitle.length > 0) {
+            suggestedFileName = pageTitle;
+        }
+    }
+    const pageAddress = input.pageAddress.trim();
+    const userAgent = input.userAgent?.trim() ?? "";
+    return createBrowserIntent({
+        url: input.mediaUrl.trim(),
+        source: VideoPanelSource,
+        referrer: pageAddress.length > 0 ? pageAddress : undefined,
+        userAgent: userAgent.length > 0 ? userAgent : undefined,
+        suggestedFileName,
+    });
 }
 function assign(message, key, value) {
     if (value !== undefined && value.length > 0) {

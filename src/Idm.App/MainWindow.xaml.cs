@@ -314,7 +314,7 @@ public partial class MainWindow : Window
         }
 
         viewModel.AddAddress = intent.Url;
-        ShowFileInfo(intent.Source);
+        ShowFileInfo(intent.Source, intent.SuggestedFileName);
     }
 
     private void ShowFileInfo()
@@ -322,7 +322,7 @@ public partial class MainWindow : Window
         ShowFileInfo(IntentSource.Manual);
     }
 
-    private void ShowFileInfo(IntentSource source)
+    private void ShowFileInfo(IntentSource source, string? suggestedFileName = null)
     {
         var viewModel = _viewModel;
         if (viewModel is null || !viewModel.CanShowDownloadInfo)
@@ -334,7 +334,8 @@ public partial class MainWindow : Window
             viewModel.AddAddress,
             queuePickerEnabled: viewModel.HasQueues,
             source: source,
-            archiveReader: ArchiveReader());
+            archiveReader: ArchiveReader(),
+            suggestedFileName: suggestedFileName);
         var dialog = new DownloadInfoWindow(info)
         {
             Owner = this,

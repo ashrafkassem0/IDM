@@ -7,8 +7,10 @@ using System.Windows.Threading;
 using Idm.App.ViewModels;
 using Idm.App.Views;
 using Idm.Application.Downloads;
+using Idm.Application.Intake;
 using Idm.Domain.Categories;
 using Idm.Domain.Downloads;
+using Idm.Domain.Intake;
 using Idm.Domain.Queues;
 using Idm.Infrastructure.Persistence;
 using Microsoft.Data.Sqlite;
@@ -57,6 +59,31 @@ public sealed class DownloadInfoWindowTests : IDisposable
 
         Assert.Equal(categories[1].Folder, viewModel.SuggestedFolder);
         Assert.Equal(categories[1].Id, viewModel.SelectedCategory?.Id);
+    }
+
+    [Fact]
+    public void PageTitleFromAVideoIntentStaysEditableInTheFileInfoDialog()
+    {
+        var intent = VideoIntentFactory.Create(
+            "https://cdn.example/high.mp4",
+            "https://example.com/watch",
+            pageTitle: "Lecture 3");
+        var viewModel = new DownloadInfoViewModel(
+            intent.Url,
+            Categories(Path.Combine(_directory, "video")),
+            new UnusedRepository(),
+            new UnusedCoordinator(),
+            suggestedFileName: intent.SuggestedFileName,
+            source: intent.Source,
+            startWhileDialogIsOpen: false);
+
+        Assert.Equal(IntentSource.VideoPanel, intent.Source);
+        Assert.Equal("https://cdn.example/high.mp4", viewModel.Address);
+        Assert.Equal("Lecture 3", viewModel.FileName);
+
+        viewModel.FileName = "my-clip.mp4";
+
+        Assert.Equal("my-clip.mp4", viewModel.FileName);
     }
 
     [Fact]

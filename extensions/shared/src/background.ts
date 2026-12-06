@@ -1,9 +1,12 @@
 // Service worker or event page. It asks the host for capture settings and forwards one intent per address.
 // It does not transfer the file, and it does not keep the extension list after the worker stops.
+// Media addresses this tab already requested are recorded here. The page title is only a suggested file name.
+// A quality click sends one VideoPanel intent for that media address. Closing the tab does not cancel it.
 
 import { getBrowser } from "./browserApi.js";
 import {
     IntentSource,
+    VideoPanelSource,
     collectLinks,
     createIntentMessage,
     type IntentSourceName,
@@ -18,8 +21,45 @@ import {
     type CaptureModifiers,
     type CaptureSettings,
 } from "./captureRules.js";
+import {
+    GetObservedRequestsCommand,
+    MediaRequestsChangedCommand,
+    MediaWatchCommand,
+    MediaWatchField,
+    createMediaWatchMessage,
+    isMediaFileAddress,
+    parseObservedUrlField,
+    rememberObservedUrl,
+    requestWatchFilter,
+    shouldShowVideoPanel,
+} from "../mediaWatch.js";
+import {
+    SelectQualityCommand,
+    assembleQualityList,
+    chosenQualityId,
+    flattenQualityItems,
+    selectQualityItem,
+    type MediaQualityRequest,
+    type QualityGroup,
+    type QualityItem,
+} from "../qualityList.js";
 
 const noModifiers: CaptureModifiers = { alt: false, ctrl: false, shift: false, meta: false };
+
+interface RecordedMedia {
+    urls: readonly string[];
+    suggestedFileName: string;
+    groups: readonly QualityGroup[];
+}
+
+interface PanelState {
+    show: boolean;
+    suggestedFileName: string;
+    qualities: QualityItem[];
+}
+
+const observedByTab = new Map<number, string[]>();
+const recordedByTab = new Map<number, RecordedMedia>();
 
 let captureSettings: CaptureSettings | null = null;
 let settingsRequest: Promise<CaptureSettings | null> | null = null;
@@ -97,6 +137,10 @@ function installMenus(): void {
 
 const extensionApi = getBrowser();
 
+extensionApi.webRequest.onResponseStarted.addListener((details) => {
+    noteObservedRequest(details.tabId, details.url, details.type);
+}, requestWatchFilter());
+
 extensionApi.runtime.onInstalled.addListener(() => {
     installMenus();
     void requestSettings();
@@ -148,7 +192,6 @@ async function requestCookieHeader(tabId: number | undefined, frameId: number): 
 }
 
 extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    void sender;
     if (isSettingsRequest(message)) {
         void requestSettings().then((settings) => {
             if (settings === null) {
@@ -167,6 +210,26 @@ extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
+    if (isObservedRequestQuery(message)) {
+        sendResponse({ urls: observedField(tabIdFrom(sender)) });
+        return;
+    }
+
+    if (isMediaWatchReport(message)) {
+        sendResponse(recordMediaReport(tabIdFrom(sender), message, sender));
+        return;
+    }
+
+    if (isQualitySelection(message)) {
+        sendResponse(recordQualitySelection(tabIdFrom(sender), message));
+        return;
+    }
+
+    if (isVideoPanelIntent(message)) {
+        forwardVideoPanelIntent(message);
+        return;
+    }
+
     const click = readBrowserClick(message);
     if (click === null) {
         return;
@@ -174,6 +237,247 @@ extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     sendIntent(click.url, IntentSource.BrowserClick, click.referrer, click.cookieHeader);
 });
+
+function noteObservedRequest(tabId: number, url: string, type: string): void {
+    if (!Number.isInteger(tabId) || tabId < 0 || url.length === 0) {
+        return;
+    }
+
+    const previous = observedByTab.get(tabId) ?? [];
+    const next = rememberObservedUrl(previous, url, type);
+    observedByTab.set(tabId, next);
+    if (type === "main_frame") {
+        recordedByTab.delete(tabId);
+    }
+
+    if (!sameUrls(previous, next) && isMediaFileAddress(url)) {
+        void extensionApi.tabs.sendMessage(tabId, { command: MediaRequestsChangedCommand });
+    }
+}
+
+function sameUrls(left: readonly string[], right: readonly string[]): boolean {
+    if (left.length !== right.length) {
+        return false;
+    }
+
+    for (let index = 0; index < left.length; index += 1) {
+        if (left[index] !== right[index]) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+function observedField(tabId: number | undefined): string {
+    if (tabId === undefined) {
+        return "";
+    }
+
+    return (observedByTab.get(tabId) ?? []).join("\n");
+}
+
+function recordMediaReport(tabId: number | undefined, message: unknown, sender: unknown): PanelState {
+    if (tabId === undefined) {
+        return hiddenPanel();
+    }
+
+    const observed = new Set(observedByTab.get(tabId) ?? []);
+    const built = createMediaWatchMessage(
+        readClaimedUrls(message).filter((url) => observed.has(url)),
+        readSuggestedFileName(message),
+    );
+    if (built === null) {
+        recordedByTab.delete(tabId);
+        return hiddenPanel();
+    }
+
+    const urls = parseObservedUrlField(built[MediaWatchField.urls]);
+    const previous = recordedByTab.get(tabId);
+    const record: RecordedMedia = {
+        urls,
+        suggestedFileName: built[MediaWatchField.suggestedFileName] ?? "",
+        groups: assembleQualityList(
+            mediaQualityRequests(urls, readPageAddress(message, sender)),
+            previous === undefined ? "" : chosenQualityId(previous.groups),
+        ),
+    };
+    recordedByTab.set(tabId, record);
+    const stored = recordedByTab.get(tabId);
+    if (stored === undefined || !shouldShowVideoPanel(stored.urls)) {
+        return hiddenPanel();
+    }
+
+    return {
+        show: true,
+        suggestedFileName: stored.suggestedFileName,
+        qualities: flattenQualityItems(stored.groups),
+    };
+}
+
+function recordQualitySelection(tabId: number | undefined, message: unknown): PanelState {
+    if (tabId === undefined) {
+        return hiddenPanel();
+    }
+
+    const record = recordedByTab.get(tabId);
+    if (record === undefined || !shouldShowVideoPanel(record.urls)) {
+        recordedByTab.delete(tabId);
+        return hiddenPanel();
+    }
+
+    const groups = selectQualityItem(record.groups, readQualityItemId(message));
+    const stored: RecordedMedia = {
+        urls: record.urls,
+        suggestedFileName: record.suggestedFileName,
+        groups,
+    };
+    recordedByTab.set(tabId, stored);
+    return {
+        show: true,
+        suggestedFileName: stored.suggestedFileName,
+        qualities: flattenQualityItems(groups),
+    };
+}
+
+function hiddenPanel(): PanelState {
+    return { show: false, suggestedFileName: "", qualities: [] };
+}
+
+function mediaQualityRequests(urls: readonly string[], pageAddress: string): MediaQualityRequest[] {
+    const requests: MediaQualityRequest[] = [];
+    for (const url of urls) {
+        requests.push({ url, pageAddress });
+    }
+
+    return requests;
+}
+
+function readPageAddress(message: unknown, sender: unknown): string {
+    if (typeof message === "object" && message !== null) {
+        const value = (message as { pageAddress?: unknown }).pageAddress;
+        if (typeof value === "string" && value.trim().length > 0) {
+            return value.trim();
+        }
+    }
+
+    if (typeof sender === "object" && sender !== null) {
+        const tab = (sender as { tab?: { url?: unknown } }).tab;
+        if (tab !== undefined && typeof tab.url === "string" && tab.url.trim().length > 0) {
+            return tab.url.trim();
+        }
+    }
+
+    return "";
+}
+
+function readQualityItemId(message: unknown): string {
+    if (typeof message !== "object" || message === null) {
+        return "";
+    }
+
+    const value = (message as { id?: unknown }).id;
+    return typeof value === "string" ? value : "";
+}
+
+function readClaimedUrls(message: unknown): string[] {
+    if (typeof message !== "object" || message === null) {
+        return [];
+    }
+
+    return parseObservedUrlField((message as { urls?: unknown }).urls);
+}
+
+function readSuggestedFileName(message: unknown): string {
+    if (typeof message !== "object" || message === null) {
+        return "";
+    }
+
+    const value = (message as { suggestedFileName?: unknown }).suggestedFileName;
+    return typeof value === "string" ? value : "";
+}
+
+function tabIdFrom(sender: unknown): number | undefined {
+    if (typeof sender !== "object" || sender === null) {
+        return undefined;
+    }
+
+    const tab = (sender as { tab?: { id?: unknown } }).tab;
+    if (tab === undefined || typeof tab.id !== "number" || !Number.isInteger(tab.id) || tab.id < 0) {
+        return undefined;
+    }
+
+    return tab.id;
+}
+
+function isObservedRequestQuery(message: unknown): boolean {
+    return commandIs(message, GetObservedRequestsCommand);
+}
+
+function isMediaWatchReport(message: unknown): boolean {
+    return commandIs(message, MediaWatchCommand);
+}
+
+function isQualitySelection(message: unknown): boolean {
+    return commandIs(message, SelectQualityCommand);
+}
+
+function isVideoPanelIntent(message: unknown): message is {
+    url: string;
+    source: string;
+    referrer?: string;
+    suggestedFileName?: string;
+    userAgent?: string;
+} {
+    if (typeof message !== "object" || message === null) {
+        return false;
+    }
+
+    const record = message as { url?: unknown; source?: unknown };
+    return record.source === VideoPanelSource && typeof record.url === "string" && record.url.length > 0;
+}
+
+/**
+ * Forwards the panel message. The media address and the page referrer are copied as sent.
+ * No cancel command is written here, and this function does not listen for the tab to close.
+ */
+function forwardVideoPanelIntent(message: {
+    url: string;
+    source: string;
+    referrer?: string;
+    suggestedFileName?: string;
+    userAgent?: string;
+}): void {
+    const userAgent = navigator.userAgent;
+    const intent: Record<string, string> = {
+        url: message.url,
+        source: message.source,
+    };
+    if (typeof message.referrer === "string" && message.referrer.length > 0) {
+        intent.referrer = message.referrer;
+    }
+
+    if (typeof message.suggestedFileName === "string" && message.suggestedFileName.length > 0) {
+        intent.suggestedFileName = message.suggestedFileName;
+    }
+
+    const agent = typeof message.userAgent === "string" && message.userAgent.length > 0
+        ? message.userAgent
+        : userAgent;
+    if (agent.length > 0) {
+        intent.userAgent = agent;
+    }
+
+    void getBrowser().runtime.sendNativeMessage("com.idm.host", intent);
+}
+
+function commandIs(message: unknown, command: string): boolean {
+    if (typeof message !== "object" || message === null) {
+        return false;
+    }
+
+    return (message as { command?: unknown }).command === command;
+}
 
 function isSettingsRequest(message: unknown): boolean {
     if (typeof message !== "object" || message === null) {

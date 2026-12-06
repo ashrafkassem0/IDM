@@ -282,13 +282,15 @@ public sealed class MainViewModel : ObservableObject
     /// The dialog uses this window's categories, queues, and download store.
     /// <paramref name="source"/> is the intake origin stored on the created intent.
     /// <paramref name="archiveReader"/> loads ZIP names in the dialog. Null skips that preview.
+    /// <paramref name="suggestedFileName"/> is the initial file name in the existing dialog. The user can replace it.
     /// </summary>
     public DownloadInfoViewModel CreateDownloadInfo(
         string address,
         bool startWhileDialogIsOpen = true,
         bool queuePickerEnabled = false,
         IntentSource source = IntentSource.Manual,
-        IZipRangeReader? archiveReader = null)
+        IZipRangeReader? archiveReader = null,
+        string? suggestedFileName = null)
     {
         ArgumentNullException.ThrowIfNull(address);
         return new DownloadInfoViewModel(
@@ -297,6 +299,7 @@ public sealed class MainViewModel : ObservableObject
             _repository,
             _coordinator,
             _queues,
+            suggestedFileName: suggestedFileName,
             startWhileDialogIsOpen: startWhileDialogIsOpen,
             queuePickerEnabled: queuePickerEnabled,
             source: source,

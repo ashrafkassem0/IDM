@@ -63,10 +63,28 @@ interface RawMenus {
     };
 }
 
+interface ObservedRequest {
+    url: string;
+    tabId: number;
+    type: string;
+}
+
+interface RequestWatchFilter {
+    urls: string[];
+    types?: string[];
+}
+
+interface RawWebRequest {
+    onResponseStarted: {
+        addListener(callback: (details: ObservedRequest) => void, filter: RequestWatchFilter): void;
+    };
+}
+
 interface RawNamespace {
     runtime: RawRuntime;
     contextMenus: RawMenus;
     tabs?: RawTabs;
+    webRequest?: RawWebRequest;
 }
 
 export interface ExtensionApi {
@@ -83,6 +101,14 @@ export interface ExtensionApi {
         removeAll(): Promise<void>;
         create(properties: MenuCreate): Promise<void>;
         onClicked: RawMenus["onClicked"];
+    };
+    webRequest: {
+        onResponseStarted: {
+            addListener(
+                callback: (details: ObservedRequest) => void,
+                filter: { urls: readonly string[]; types?: readonly string[] },
+            ): void;
+        };
     };
 }
 
@@ -161,6 +187,21 @@ function adapt(raw: RawNamespace, style: ApiStyle): ExtensionApi {
                 return Promise.resolve();
             },
             onClicked: raw.contextMenus.onClicked,
+        },
+        webRequest: {
+            onResponseStarted: {
+                addListener(callback, filter) {
+                    const events = raw.webRequest?.onResponseStarted;
+                    if (events === undefined) {
+                        return;
+                    }
+
+                    events.addListener(callback, {
+                        urls: [...filter.urls],
+                        types: filter.types === undefined ? undefined : [...filter.types],
+                    });
+                },
+            },
         },
     };
 }

@@ -66,6 +66,20 @@ function adapt(raw, style) {
             },
             onClicked: raw.contextMenus.onClicked,
         },
+        webRequest: {
+            onResponseStarted: {
+                addListener(callback, filter) {
+                    const events = raw.webRequest?.onResponseStarted;
+                    if (events === undefined) {
+                        return;
+                    }
+                    events.addListener(callback, {
+                        urls: [...filter.urls],
+                        types: filter.types === undefined ? undefined : [...filter.types],
+                    });
+                },
+            },
+        },
     };
 }
 function send(style, owner, runtime, method, args) {

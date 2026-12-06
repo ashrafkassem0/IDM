@@ -155,11 +155,13 @@ test("createIntentMessage uses one field set and does not carry a cookie jar", (
     }
 });
 
-test("manifest permissions are nativeMessaging, contextMenus, and storage", () => {
+test("manifest permissions are nativeMessaging, contextMenus, storage, and webRequest", () => {
     const manifest = JSON.parse(readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
     assert.equal(manifest.manifest_version, 3);
-    assert.deepEqual(manifest.permissions, ["nativeMessaging", "contextMenus", "storage"]);
-    assert.equal(manifest.host_permissions, undefined);
+    assert.deepEqual(manifest.permissions, ["nativeMessaging", "contextMenus", "storage", "webRequest"]);
+    assert.deepEqual(manifest.host_permissions, ["http://*/*", "https://*/*"]);
+    assert.equal(manifest.permissions.includes("history"), false);
+    assert.equal(manifest.permissions.includes("downloads"), false);
     assert.equal(manifest.background.service_worker, "background.js");
     assert.equal(manifest.background.type, "module");
     assert.deepEqual(manifest.content_scripts[0].js, ["content.js"]);

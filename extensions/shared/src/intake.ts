@@ -2,12 +2,14 @@
 
 import {
     createBrowserIntent,
+    createVideoPanelIntent,
     IntentField,
     isUserClickSource,
+    VideoPanelSource,
     type BrowserIntentInput,
 } from "../intent.js";
 
-export { createBrowserIntent, IntentField, isUserClickSource };
+export { createBrowserIntent, createVideoPanelIntent, IntentField, isUserClickSource, VideoPanelSource };
 
 export const NativeHostName = "com.idm.host";
 
