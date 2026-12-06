@@ -1,16 +1,10 @@
-﻿using Idm.Infrastructure.SingleInstance;
+﻿using Idm.Cli;
 
-await using var startup = new InstanceStartup();
-var decision = await startup.DecideAsync().ConfigureAwait(false);
-
-if (decision.IsPrimary)
+using var shutdown = new CancellationTokenSource();
+Console.CancelKeyPress += (_, eventArgs) =>
 {
-    return 0;
-}
+    eventArgs.Cancel = true;
+    shutdown.Cancel();
+};
 
-if (!string.IsNullOrWhiteSpace(decision.Message))
-{
-    Console.Error.WriteLine(decision.Message);
-}
-
-return decision.ExitCode ?? 2;
+return await new CliRunner().RunAsync(args, shutdown.Token).ConfigureAwait(false);
