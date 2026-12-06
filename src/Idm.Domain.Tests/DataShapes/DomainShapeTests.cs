@@ -92,6 +92,7 @@ public class DomainShapeTests
         Assert.Equal(4096, project.MaximumFileBytes);
         Assert.Equal(2, project.CurrentSiteDepth);
         Assert.Equal(0, project.OtherSitesDepth);
+        Assert.False(project.ExploreJavaScript);
         Assert.Equal(start, project.StartAt);
         Assert.Equal(stop, project.StopAt);
         Assert.Equal(GrabberRunState.OpenAndStopped, project.RunState);

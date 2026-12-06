@@ -296,7 +296,8 @@ public sealed class GrabberProjectTreeNode : TreeNodeViewModel
             stopAt,
             Project.RunState,
             Project.MinimumFileBytes,
-            Project.MaximumFileBytes);
+            Project.MaximumFileBytes,
+            Project.ExploreJavaScript);
     }
 
     /// <summary>

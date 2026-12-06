@@ -88,6 +88,12 @@ public sealed class ProjectTemplate
     public bool RequiresExplicitDepth { get; }
 
     /// <summary>
+    /// JavaScript exploration. Every template leaves this off, including a template the user saved.
+    /// A project can turn the option on separately.
+    /// </summary>
+    public bool ExploreJavaScript => false;
+
+    /// <summary>
     /// Sets both depths on this instance.
     /// A catalog template is a different instance, so this does not change the catalog.
     /// </summary>

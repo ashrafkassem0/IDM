@@ -29,6 +29,7 @@ public class ProjectTemplateTests
         Assert.DoesNotContain(images.PageFilters, NamesHtml);
         Assert.False(images.ConvertLinks);
         Assert.False(images.RequiresExplicitDepth);
+        Assert.False(images.ExploreJavaScript);
         Assert.Equal(ProjectTemplateCatalog.LimitedCurrentSiteDepth, images.CurrentSiteDepth);
         Assert.Equal(0, images.OtherSitesDepth);
     }
@@ -148,6 +149,22 @@ public class ProjectTemplateTests
         Assert.Equal(3, only.CurrentSiteDepth);
         Assert.Equal(["*.gif"], only.FileFilters);
         Assert.Equal(2, stored.CurrentSiteDepth);
+    }
+
+    [Fact]
+    public void TemplatesLeaveJavaScriptOff()
+    {
+        Assert.All(ProjectTemplateCatalog.BuiltIn, template => Assert.False(template.ExploreJavaScript));
+
+        var custom = new ProjectTemplate(
+            " Holiday photos ",
+            ["*/gallery/*"],
+            ["*.jpg"],
+            currentSiteDepth: 1,
+            otherSitesDepth: 0,
+            convertLinks: false);
+        Assert.False(custom.ExploreJavaScript);
+        Assert.False(custom.Copy().ExploreJavaScript);
     }
 
     private static bool NamesHtml(string filter)

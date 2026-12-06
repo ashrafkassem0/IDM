@@ -89,7 +89,8 @@ public sealed record GrabberProject
         DateTimeOffset? stopAt = null,
         GrabberRunState runState = GrabberRunState.Closed,
         long? minimumFileBytes = null,
-        long? maximumFileBytes = null)
+        long? maximumFileBytes = null,
+        bool exploreJavaScript = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(description);
@@ -150,6 +151,7 @@ public sealed record GrabberProject
         MaximumFileBytes = maximumFileBytes;
         CurrentSiteDepth = currentSiteDepth;
         OtherSitesDepth = otherSitesDepth;
+        ExploreJavaScript = exploreJavaScript;
         StartAt = startAt;
         StopAt = stopAt;
         RunState = runState;
@@ -202,6 +204,12 @@ public sealed record GrabberProject
 
     /// <summary>Step 3. How many link levels to follow on other sites.</summary>
     public int OtherSitesDepth { get; }
+
+    /// <summary>
+    /// Step 3. Ask for links that appear only after a page runs a script.
+    /// Off unless this project turns it on. A template does not turn it on.
+    /// </summary>
+    public bool ExploreJavaScript { get; }
 
     /// <summary>Optional schedule start.</summary>
     public DateTimeOffset? StartAt { get; }

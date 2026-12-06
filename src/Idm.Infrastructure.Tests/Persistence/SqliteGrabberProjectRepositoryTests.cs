@@ -40,7 +40,8 @@ public sealed class SqliteGrabberProjectRepositoryTests : IDisposable
             start,
             stop,
             login: new GrabberLogin("ada", "vault-1"),
-            template: "custom");
+            template: "custom",
+            exploreJavaScript: true);
         var later = Project(
             "alpha shots",
             Guid.Parse("bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee"),
@@ -234,7 +235,8 @@ public sealed class SqliteGrabberProjectRepositoryTests : IDisposable
         string? template = null,
         string description = "Offline copy",
         long? minimumFileBytes = 128,
-        long? maximumFileBytes = 4096)
+        long? maximumFileBytes = 4096,
+        bool exploreJavaScript = false)
     {
         return new GrabberProject(
             id,
@@ -255,7 +257,8 @@ public sealed class SqliteGrabberProjectRepositoryTests : IDisposable
             stopAt,
             runState,
             minimumFileBytes,
-            maximumFileBytes);
+            maximumFileBytes,
+            exploreJavaScript);
     }
 
     private static void AssertProject(GrabberProject expected, GrabberProject? actual)
@@ -277,6 +280,7 @@ public sealed class SqliteGrabberProjectRepositoryTests : IDisposable
         Assert.Equal(expected.MaximumFileBytes, actual.MaximumFileBytes);
         Assert.Equal(expected.CurrentSiteDepth, actual.CurrentSiteDepth);
         Assert.Equal(expected.OtherSitesDepth, actual.OtherSitesDepth);
+        Assert.Equal(expected.ExploreJavaScript, actual.ExploreJavaScript);
         Assert.Equal(expected.StartAt, actual.StartAt);
         Assert.Equal(expected.StopAt, actual.StopAt);
         Assert.Equal(expected.RunState, actual.RunState);

@@ -103,6 +103,12 @@ public sealed class GrabberWizard
     /// <summary>Step 3. How many link levels to follow on other sites.</summary>
     public int OtherSitesDepth { get; private set; }
 
+    /// <summary>
+    /// Step 3. Ask for links that appear only after a page runs a script.
+    /// A new wizard leaves this off. Applying a template does not turn it on.
+    /// </summary>
+    public bool ExploreJavaScript { get; private set; }
+
     /// <summary>Step 4. File filters. A filter may contain <c>*</c>.</summary>
     public IReadOnlyList<string> FileFilters { get; private set; } = EmptyStrings;
 
@@ -165,6 +171,7 @@ public sealed class GrabberWizard
     /// Fills filters and depth from <paramref name="template"/>.
     /// The images template turns HTML link conversion off. Audio and video do the same.
     /// The full-site template leaves the wizard depth unchanged until that copy has a depth.
+    /// Templates leave JavaScript exploration as it is. None of them turn it on.
     /// Nothing is fetched.
     /// </summary>
     public void UseTemplate(ProjectTemplate template)
@@ -371,7 +378,8 @@ public sealed class GrabberWizard
             stopAt: null,
             GrabberRunState.WizardOpen,
             MinimumFileBytes,
-            MaximumFileBytes);
+            MaximumFileBytes,
+            ExploreJavaScript);
         return true;
     }
 
@@ -397,6 +405,7 @@ public sealed class GrabberWizard
         wizard.FileFilters = project.FileFilters;
         wizard.CurrentSiteDepth = project.CurrentSiteDepth;
         wizard.OtherSitesDepth = project.OtherSitesDepth;
+        wizard.ExploreJavaScript = project.ExploreJavaScript;
         wizard.MinimumFileBytes = project.MinimumFileBytes;
         wizard.MaximumFileBytes = project.MaximumFileBytes;
         wizard.CurrentStep = StepCount;

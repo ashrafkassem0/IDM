@@ -42,7 +42,8 @@ public sealed class SqliteGrabberProjectRepository : IGrabberProjectRepository
             SELECT Id, Name, Description, StartPage, LoginUserName, LoginSecretRefId,
                    ExitPages, Template, SaveMode, ConvertLinks, OverwriteExisting,
                    PageFilters, FileFilters, MinimumFileBytes, MaximumFileBytes,
-                   CurrentSiteDepth, OtherSitesDepth, StartAt, StopAt, RunState
+                   CurrentSiteDepth, OtherSitesDepth, StartAt, StopAt, RunState,
+                   ExploreJavaScript
             FROM GrabberProjects
             WHERE Id = $id;
             """;
@@ -60,7 +61,8 @@ public sealed class SqliteGrabberProjectRepository : IGrabberProjectRepository
             SELECT Id, Name, Description, StartPage, LoginUserName, LoginSecretRefId,
                    ExitPages, Template, SaveMode, ConvertLinks, OverwriteExisting,
                    PageFilters, FileFilters, MinimumFileBytes, MaximumFileBytes,
-                   CurrentSiteDepth, OtherSitesDepth, StartAt, StopAt, RunState
+                   CurrentSiteDepth, OtherSitesDepth, StartAt, StopAt, RunState,
+                   ExploreJavaScript
             FROM GrabberProjects
             ORDER BY Name COLLATE NOCASE, Id;
             """;
@@ -179,6 +181,10 @@ public sealed class SqliteGrabberProjectRepository : IGrabberProjectRepository
             present,
             "ResultsJson",
             "ALTER TABLE GrabberProjects ADD COLUMN ResultsJson TEXT NOT NULL DEFAULT '[]';");
+        AddColumnIfMissing(
+            present,
+            "ExploreJavaScript",
+            "ALTER TABLE GrabberProjects ADD COLUMN ExploreJavaScript INTEGER NOT NULL DEFAULT 0;");
     }
 
     private void AddColumnIfMissing(HashSet<string> present, string name, string sql)
@@ -219,12 +225,12 @@ public sealed class SqliteGrabberProjectRepository : IGrabberProjectRepository
                 Id, Name, Description, StartPage, LoginUserName, LoginSecretRefId,
                 ExitPages, Template, SaveMode, ConvertLinks, OverwriteExisting,
                 PageFilters, FileFilters, MinimumFileBytes, MaximumFileBytes,
-                CurrentSiteDepth, OtherSitesDepth, StartAt, StopAt, RunState, ResultsJson)
+                CurrentSiteDepth, OtherSitesDepth, ExploreJavaScript, StartAt, StopAt, RunState, ResultsJson)
             VALUES (
                 $id, $name, $description, $startPage, $loginUserName, $loginSecretRefId,
                 $exitPages, $template, $saveMode, $convertLinks, $overwriteExisting,
                 $pageFilters, $fileFilters, $minimumFileBytes, $maximumFileBytes,
-                $currentSiteDepth, $otherSitesDepth, $startAt, $stopAt, $runState, '[]')
+                $currentSiteDepth, $otherSitesDepth, $exploreJavaScript, $startAt, $stopAt, $runState, '[]')
             ON CONFLICT (Id) DO UPDATE SET
                 Name = excluded.Name,
                 Description = excluded.Description,
@@ -242,6 +248,7 @@ public sealed class SqliteGrabberProjectRepository : IGrabberProjectRepository
                 MaximumFileBytes = excluded.MaximumFileBytes,
                 CurrentSiteDepth = excluded.CurrentSiteDepth,
                 OtherSitesDepth = excluded.OtherSitesDepth,
+                ExploreJavaScript = excluded.ExploreJavaScript,
                 StartAt = excluded.StartAt,
                 StopAt = excluded.StopAt,
                 RunState = excluded.RunState;
@@ -269,6 +276,7 @@ public sealed class SqliteGrabberProjectRepository : IGrabberProjectRepository
         AddNullableInteger(command, "$maximumFileBytes", project.MaximumFileBytes);
         AddInteger(command, "$currentSiteDepth", project.CurrentSiteDepth);
         AddInteger(command, "$otherSitesDepth", project.OtherSitesDepth);
+        AddInteger(command, "$exploreJavaScript", project.ExploreJavaScript ? 1 : 0);
         AddText(command, "$startAt", FormatTimestamp(project.StartAt));
         AddText(command, "$stopAt", FormatTimestamp(project.StopAt));
         AddText(command, "$runState", FormatEnum(project.RunState));
@@ -295,7 +303,8 @@ public sealed class SqliteGrabberProjectRepository : IGrabberProjectRepository
             ReadTimestamp(reader, 18),
             ParseEnum<GrabberRunState>(reader.GetString(19)),
             ReadNullableInt64(reader, 13),
-            ReadNullableInt64(reader, 14));
+            ReadNullableInt64(reader, 14),
+            ReadFlag(reader, 20, "ExploreJavaScript"));
     }
 
     private static GrabberLogin? ReadLogin(SqliteDataReader reader)

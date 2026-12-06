@@ -87,11 +87,13 @@ CREATE TABLE IF NOT EXISTS GrabberProjects (
     ResultsJson TEXT NOT NULL DEFAULT '[]',
     CurrentSiteDepth INTEGER NOT NULL,
     OtherSitesDepth INTEGER NOT NULL,
+    ExploreJavaScript INTEGER NOT NULL DEFAULT 0,
     StartAt TEXT NULL,
     StopAt TEXT NULL,
     RunState TEXT NOT NULL,
     CHECK (ConvertLinks IN (0, 1)),
     CHECK (OverwriteExisting IN (0, 1)),
+    CHECK (ExploreJavaScript IN (0, 1)),
     CHECK (LoginSecretRefId IS NULL OR LoginUserName IS NOT NULL)
 );
 

@@ -61,6 +61,7 @@ public class GrabberWizardTests
         Assert.Equal(GrabberWizard.ImagesTemplate, project.Template);
         Assert.False(project.ConvertLinks);
         Assert.Equal(GrabberRunState.WizardOpen, project.RunState);
+        Assert.False(project.ExploreJavaScript);
     }
 
     [Fact]
@@ -316,6 +317,7 @@ public class GrabberWizardTests
         Assert.Equal(1, wizard.OtherSitesDepth);
         Assert.Equal(10L, wizard.MinimumFileBytes);
         Assert.Equal(20L, wizard.MaximumFileBytes);
+        Assert.False(wizard.ExploreJavaScript);
 
         wizard.Back();
         wizard.Back();
@@ -328,6 +330,48 @@ public class GrabberWizardTests
             project.ExitPages,
             project.Description).Succeeded);
         Assert.False(wizard.SubmitStart("Taken", project.StartPage).Succeeded);
+    }
+
+    [Fact]
+    public void ApplyingATemplateLeavesJavaScriptOff()
+    {
+        foreach (var template in ProjectTemplateCatalog.BuiltIn)
+        {
+            var wizard = new GrabberWizard();
+            wizard.UseTemplate(template);
+
+            Assert.False(template.ExploreJavaScript);
+            Assert.False(wizard.ExploreJavaScript);
+            Assert.False(wizard.CaptureTemplate("saved copy").ExploreJavaScript);
+        }
+    }
+
+    [Fact]
+    public void ReopenKeepsJavaScriptWhenTheProjectTurnedItOn()
+    {
+        var project = new GrabberProject(
+            Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"),
+            "Docs",
+            "Notes",
+            "https://example.com/start",
+            [],
+            GrabberSaveMode.ByCategory,
+            convertLinks: false,
+            overwriteExisting: false,
+            [],
+            [],
+            currentSiteDepth: 1,
+            otherSitesDepth: 0,
+            exploreJavaScript: true);
+
+        var wizard = GrabberWizard.Reopen(project);
+        wizard.UseTemplate(ProjectTemplateCatalog.Load(ProjectTemplateCatalog.ImagesName));
+
+        Assert.True(wizard.ExploreJavaScript);
+        Assert.False(ProjectTemplateCatalog.Load(ProjectTemplateCatalog.ImagesName).ExploreJavaScript);
+        Assert.True(wizard.TryCreateProject(out var created));
+        Assert.NotNull(created);
+        Assert.True(created.ExploreJavaScript);
     }
 
     private static GrabberWizard WizardOnStep(int step)
