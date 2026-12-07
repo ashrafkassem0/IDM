@@ -1,9 +1,14 @@
 # Publishes the desktop app, native host, and CLI for win-x64 next to the
 # built browser extensions. The publish is framework-dependent and expects the
 # .NET 10 desktop runtime. A self-contained publish is used only when the
-# framework-dependent publish fails.
+# framework-dependent publish fails, or when -SelfContained is passed (the
+# installer build does this so the Setup exe runs without a preinstalled runtime).
 [CmdletBinding()]
-param()
+param(
+    [switch]$SelfContained,
+    [string]$PublishDirectory,
+    [string]$Version
+)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -13,7 +18,15 @@ if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction Sile
 }
 
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$publishRoot = Join-Path $repoRoot 'artifacts\publish\win-x64'
+if ([string]::IsNullOrWhiteSpace($PublishDirectory)) {
+    $publishRoot = Join-Path $repoRoot 'artifacts\publish\win-x64'
+}
+elseif ([System.IO.Path]::IsPathRooted($PublishDirectory)) {
+    $publishRoot = $PublishDirectory
+}
+else {
+    $publishRoot = Join-Path $repoRoot $PublishDirectory
+}
 $stagingRoot = Join-Path $repoRoot 'artifacts\publish\_staging'
 
 function Invoke-Native {
@@ -95,9 +108,25 @@ function Publish-Projects {
         @{ Name = 'Idm.Cli'; Project = Join-Path $repoRoot 'src\Idm.Cli\Idm.Cli.csproj' }
     )
 
+    $versionArgs = @()
+    if (-not [string]::IsNullOrWhiteSpace($Version)) {
+        $fileVersion = $Version
+        if (($fileVersion.Split('.')).Count -eq 3) {
+            $fileVersion = "$fileVersion.0"
+        }
+
+        $versionArgs = @(
+            "-p:Version=$Version",
+            "-p:FileVersion=$fileVersion",
+            "-p:InformationalVersion=$Version",
+            '-p:DebugType=none',
+            '-p:DebugSymbols=false'
+        )
+    }
+
     foreach ($entry in $projects) {
         $output = Join-Path $stagingRoot $entry.Name
-        Invoke-Native -FileName 'dotnet' -Arguments @(
+        Invoke-Native -FileName 'dotnet' -Arguments (@(
             'publish', $entry.Project,
             '-c', 'Release',
             '-f', 'net10.0-windows',
@@ -106,18 +135,24 @@ function Publish-Projects {
             '-p:UseAppHost=true',
             '-p:PublishSingleFile=false',
             '-o', $output
-        )
+        ) + $versionArgs)
     }
 }
 
-$frameworkDependent = $true
-try {
-    Publish-Projects -SelfContained $false
-}
-catch {
+if ($SelfContained) {
     $frameworkDependent = $false
-    Write-Warning "Framework-dependent win-x64 publish failed ($($_.Exception.Message)). Retrying as a self-contained publish."
     Publish-Projects -SelfContained $true
+}
+else {
+    $frameworkDependent = $true
+    try {
+        Publish-Projects -SelfContained $false
+    }
+    catch {
+        $frameworkDependent = $false
+        Write-Warning "Framework-dependent win-x64 publish failed ($($_.Exception.Message)). Retrying as a self-contained publish."
+        Publish-Projects -SelfContained $true
+    }
 }
 
 $chromiumRoot = Join-Path $repoRoot 'extensions\chromium'
@@ -140,7 +175,11 @@ if (Test-Path -LiteralPath $publishRoot) {
 
 New-Item -ItemType Directory -Path $publishRoot -Force | Out-Null
 
-foreach ($name in @('Idm.App', 'Idm.Host', 'Idm.Cli')) {
+# The desktop app is copied last. Host and CLI target net10.0-windows without
+# WPF, so their publish output contains a small WindowsBase reference assembly.
+# Copying that after the app would replace the real WindowsBase and the UI
+# would fail to start.
+foreach ($name in @('Idm.Host', 'Idm.Cli', 'Idm.App')) {
     Copy-Tree -Source (Join-Path $stagingRoot $name) -Destination $publishRoot
 }
 

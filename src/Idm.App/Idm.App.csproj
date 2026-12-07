@@ -12,9 +12,14 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <NeutralResourcesLanguage>ar</NeutralResourcesLanguage>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <!-- LibraryImport for the clipboard listener generates marshalling that requires unsafe. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Update="Resources\Strings.ar.resx">

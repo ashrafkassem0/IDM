@@ -10,6 +10,7 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel, IsDesignTimeCreatable=False}"
         Title="{loc:Text Key=App.Title}"
+        Icon="/Assets/app.ico"
         Language="ar"
         FlowDirection="RightToLeft"
         FontFamily="Cairo, Segoe UI"
