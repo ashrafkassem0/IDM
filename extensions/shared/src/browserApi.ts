@@ -80,11 +80,30 @@ interface RawWebRequest {
     };
 }
 
+interface DownloadItem {
+    id: number;
+    url: string;
+    finalUrl?: string;
+    filename: string;
+    referrer?: string;
+}
+
+interface RawDownloads {
+    onDeterminingFilename: {
+        addListener(
+            callback: (item: DownloadItem, suggest: () => void) => void,
+        ): void;
+    };
+    cancel(id: number, callback?: () => void): unknown;
+    erase(query: { id: number }, callback?: () => void): unknown;
+}
+
 interface RawNamespace {
     runtime: RawRuntime;
     contextMenus: RawMenus;
     tabs?: RawTabs;
     webRequest?: RawWebRequest;
+    downloads?: RawDownloads;
 }
 
 export interface ExtensionApi {
@@ -109,6 +128,13 @@ export interface ExtensionApi {
                 filter: { urls: readonly string[]; types?: readonly string[] },
             ): void;
         };
+    };
+    downloads?: {
+        onDeterminingFilename: {
+            addListener(callback: (item: { id: number; url: string; filename: string; referrer?: string }, suggest: () => void) => void): void;
+        };
+        cancel(id: number): Promise<unknown>;
+        erase(id: number): Promise<unknown>;
     };
 }
 
@@ -202,6 +228,33 @@ function adapt(raw: RawNamespace, style: ApiStyle): ExtensionApi {
                     });
                 },
             },
+        },
+        downloads: raw.downloads === undefined ? undefined : downloadApi(raw.downloads, raw.runtime, style),
+    };
+}
+
+function downloadApi(downloads: RawDownloads, runtime: RawRuntime, style: ApiStyle) {
+    return {
+        onDeterminingFilename: {
+            addListener(callback: (item: { id: number; url: string; filename: string; referrer?: string }, suggest: () => void) => void) {
+                downloads.onDeterminingFilename.addListener((item, suggest) => {
+                    const address = typeof item.finalUrl === "string" && item.finalUrl.length > 0
+                        ? item.finalUrl
+                        : item.url;
+                    callback({
+                        id: item.id,
+                        url: address,
+                        filename: item.filename,
+                        referrer: item.referrer,
+                    }, suggest);
+                });
+            },
+        },
+        cancel(id: number) {
+            return send(style, downloads, runtime, downloads.cancel, [id]);
+        },
+        erase(id: number) {
+            return send(style, downloads, runtime, downloads.erase, [{ id }]);
         },
     };
 }

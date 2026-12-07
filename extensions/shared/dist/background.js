@@ -4,18 +4,39 @@
 // A quality click sends one VideoPanel intent for that media address. Closing the tab does not cancel it.
 import { getBrowser } from "./browserApi.js";
 import { IntentSource, VideoPanelSource, collectLinks, createIntentMessage, } from "./intake.js";
-import { DefaultForceKey, DefaultPreventKey, GetSettingsCommand, PageRequestHeaderCommand, decideCapture, parseCaptureSettings, } from "./captureRules.js";
+import { DefaultCaptureExtensions, DefaultForceKey, DefaultPreventKey, GetSettingsCommand, LeaveToBrowserCommand, PageRequestHeaderCommand, decideCapture, isCapturedDownload, parseCaptureSettings, withDefaultExtensions, } from "./captureRules.js";
 import { GetObservedRequestsCommand, MediaRequestsChangedCommand, MediaWatchCommand, MediaWatchField, createMediaWatchMessage, isMediaFileAddress, parseObservedUrlField, rememberObservedUrl, requestWatchFilter, shouldShowVideoPanel, } from "./mediaWatch.js";
 import { SelectQualityCommand, assembleQualityList, chosenQualityId, flattenQualityItems, selectQualityItem, } from "./qualityList.js";
 const noModifiers = { alt: false, ctrl: false, shift: false, meta: false };
 const observedByTab = new Map();
 const recordedByTab = new Map();
+const pendingIntents = new Map();
+const leftToBrowser = new Map();
 let captureSettings = null;
 let settingsRequest = null;
 function sendIntent(url, source, referrer, cookieHeader) {
+    const existing = pendingIntents.get(url);
+    if (existing !== undefined) {
+        return existing;
+    }
     const userAgent = navigator.userAgent;
     const message = createIntentMessage(url, source, referrer, userAgent.length > 0 ? userAgent : undefined, cookieHeader);
-    void getBrowser().runtime.sendNativeMessage("com.idm.host", message);
+    const pending = getBrowser().runtime.sendNativeMessage("com.idm.manager.host", message)
+        .then((response) => hostAccepted(response))
+        .finally(() => {
+        setTimeout(() => {
+            if (pendingIntents.get(url) === pending) {
+                pendingIntents.delete(url);
+            }
+        }, 15000);
+    });
+    pendingIntents.set(url, pending);
+    return pending;
+}
+function hostAccepted(response) {
+    return typeof response === "object"
+        && response !== null
+        && response.ok === true;
 }
 function requestSettings() {
     if (captureSettings !== null) {
@@ -25,14 +46,14 @@ function requestSettings() {
         return settingsRequest;
     }
     const pending = getBrowser()
-        .runtime.sendNativeMessage("com.idm.host", { command: GetSettingsCommand })
+        .runtime.sendNativeMessage("com.idm.manager.host", { command: GetSettingsCommand })
         .then((response) => {
         const parsed = parseCaptureSettings(response);
         if (parsed !== null) {
-            captureSettings = parsed;
+            captureSettings = withDefaultExtensions(parsed);
         }
         settingsRequest = null;
-        return parsed;
+        return captureSettings;
     });
     settingsRequest = pending;
     return pending;
@@ -53,6 +74,39 @@ function contextMenuSends(url) {
         forceKey: settings.forceKey,
         preventKey: settings.preventKey,
     }) === "send";
+}
+function installDownloadHandoff() {
+    const downloads = extensionApi.downloads;
+    if (downloads === undefined) {
+        return;
+    }
+    downloads.onDeterminingFilename.addListener((item, suggest) => {
+        suggest();
+        void takeDownload(item);
+    });
+}
+async function takeDownload(item) {
+    await new Promise((resolve) => {
+        setTimeout(resolve, 250);
+    });
+    if (leftToBrowser.has(item.url) && Date.now() - (leftToBrowser.get(item.url) ?? 0) < 15000) {
+        return;
+    }
+    const settings = await requestSettings();
+    const extensions = settings?.captureExtensions ?? DefaultCaptureExtensions;
+    if (!isCapturedDownload(item.url, item.filename, extensions)) {
+        return;
+    }
+    const accepted = await sendIntent(item.url, IntentSource.BrowserClick, item.referrer);
+    if (!accepted) {
+        return;
+    }
+    const downloads = extensionApi.downloads;
+    if (downloads === undefined) {
+        return;
+    }
+    await downloads.cancel(item.id);
+    await downloads.erase(item.id);
 }
 function installMenus() {
     const menus = getBrowser().contextMenus;
@@ -78,6 +132,7 @@ extensionApi.runtime.onInstalled.addListener(() => {
     void requestSettings();
 });
 void requestSettings();
+installDownloadHandoff();
 extensionApi.contextMenus.onClicked.addListener((info, tab) => {
     void handleMenuClick(info, tab);
 });
@@ -144,6 +199,7 @@ extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     const click = readBrowserClick(message);
     if (click === null) {
+        rememberLeftToBrowser(message);
         return;
     }
     sendIntent(click.url, IntentSource.BrowserClick, click.referrer, click.cookieHeader);
@@ -322,7 +378,7 @@ function forwardVideoPanelIntent(message) {
     if (agent.length > 0) {
         intent.userAgent = agent;
     }
-    void getBrowser().runtime.sendNativeMessage("com.idm.host", intent);
+    void getBrowser().runtime.sendNativeMessage("com.idm.manager.host", intent);
 }
 function commandIs(message, command) {
     if (typeof message !== "object" || message === null) {
@@ -335,6 +391,16 @@ function isSettingsRequest(message) {
         return false;
     }
     return message.command === GetSettingsCommand;
+}
+function rememberLeftToBrowser(message) {
+    if (typeof message !== "object" || message === null) {
+        return;
+    }
+    const record = message;
+    if (record.command !== LeaveToBrowserCommand || typeof record.url !== "string" || record.url.length === 0) {
+        return;
+    }
+    leftToBrowser.set(record.url, Date.now());
 }
 function readBrowserClick(message) {
     if (typeof message !== "object" || message === null) {

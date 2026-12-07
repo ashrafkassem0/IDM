@@ -4,8 +4,45 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <ProjectReference Include="..\Idm.Application\Idm.Application.csproj" />
     <ProjectReference Include="..\Idm.Engine\Idm.Engine.csproj" />
+    <ProjectReference Include="..\Idm.Host\Idm.Host.csproj" />
+    <ProjectReference Include="..\Idm.ChromePolicy\Idm.ChromePolicy.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
     <ProjectReference Include="..\Idm.Infrastructure\Idm.Infrastructure.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\extensions\chromium\manifest.json" Link="browser\chromium\manifest.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\extensions\chromium\*.js" Link="browser\chromium\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="CopyNativeHost" AfterTargets="Build">
+    <PropertyGroup>
+      <_HostOut>$(MSBuildThisFileDirectory)..\Idm.Host\bin\$(Configuration)\net10.0-windows\</_HostOut>
+      <_HostOut Condition="'$(RuntimeIdentifier)' != ''">$(_HostOut)$(RuntimeIdentifier)\</_HostOut>
+    </PropertyGroup>
+    <ItemGroup>
+      <_HostFile Include="$(_HostOut)Idm.Host.exe" />
+      <_HostFile Include="$(_HostOut)Idm.Host.dll" />
+      <_HostFile Include="$(_HostOut)Idm.Host.deps.json" />
+      <_HostFile Include="$(_HostOut)Idm.Host.runtimeconfig.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_HostFile)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyChromePolicy" AfterTargets="Build">
+    <PropertyGroup>
+      <_PolicyOut>$(MSBuildThisFileDirectory)..\Idm.ChromePolicy\bin\$(Configuration)\net10.0-windows\</_PolicyOut>
+      <_PolicyOut Condition="'$(RuntimeIdentifier)' != ''">$(_PolicyOut)$(RuntimeIdentifier)\</_PolicyOut>
+    </PropertyGroup>
+    <ItemGroup>
+      <_PolicyFile Include="$(_PolicyOut)Idm.ChromePolicy.exe" />
+      <_PolicyFile Include="$(_PolicyOut)Idm.ChromePolicy.dll" />
+      <_PolicyFile Include="$(_PolicyOut)Idm.ChromePolicy.deps.json" />
+      <_PolicyFile Include="$(_PolicyOut)Idm.ChromePolicy.runtimeconfig.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PolicyFile)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+  </Target>
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>

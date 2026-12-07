@@ -40,8 +40,9 @@ public class DownloadStateMachineTests
 
     [Theory]
     [InlineData(DownloadState.Created, DownloadTrigger.Queue, DownloadState.Queued)]
-    [InlineData(DownloadState.Resolving, DownloadTrigger.Resolved, DownloadState.Downloading)]
-    [InlineData(DownloadState.Resolving, DownloadTrigger.Fail, DownloadState.Failed)]
+        [InlineData(DownloadState.Resolving, DownloadTrigger.Resolved, DownloadState.Downloading)]
+        [InlineData(DownloadState.Resolving, DownloadTrigger.Fail, DownloadState.Failed)]
+        [InlineData(DownloadState.Resolving, DownloadTrigger.Pause, DownloadState.Paused)]
     [InlineData(DownloadState.Downloading, DownloadTrigger.Pause, DownloadState.Paused)]
     [InlineData(DownloadState.Downloading, DownloadTrigger.ReadyToAssemble, DownloadState.Assembling)]
     [InlineData(DownloadState.Downloading, DownloadTrigger.Fail, DownloadState.Failed)]

@@ -38,6 +38,7 @@ public static class DownloadStateMachine
             (DownloadState.Queued, DownloadTrigger.Start) => DownloadState.Resolving,
             (DownloadState.Resolving, DownloadTrigger.Resolved) => DownloadState.Downloading,
             (DownloadState.Resolving, DownloadTrigger.Fail) => DownloadState.Failed,
+            (DownloadState.Resolving, DownloadTrigger.Pause) => DownloadState.Paused,
             (DownloadState.Downloading, DownloadTrigger.Pause) => DownloadState.Paused,
             (DownloadState.Downloading, DownloadTrigger.ReadyToAssemble) => DownloadState.Assembling,
             (DownloadState.Downloading, DownloadTrigger.Fail) => DownloadState.Failed,

@@ -55,10 +55,10 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Idm.App.exe"; WorkingDir: "{a
 
 [Registry]
 ; HKA is HKCU for a per-user install and HKLM when the user chooses all users.
-Root: HKA; Subkey: "Software\Google\Chrome\NativeMessagingHosts\com.idm.host"; ValueType: string; ValueName: ""; ValueData: "{app}\com.idm.host.json"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Microsoft\Edge\NativeMessagingHosts\com.idm.host"; ValueType: string; ValueName: ""; ValueData: "{app}\com.idm.host.json"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Opera Software\Opera Stable\NativeMessagingHosts\com.idm.host"; ValueType: string; ValueName: ""; ValueData: "{app}\com.idm.host.json"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Mozilla\NativeMessagingHosts\com.idm.host"; ValueType: string; ValueName: ""; ValueData: "{app}\com.idm.host.json"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Google\Chrome\NativeMessagingHosts\com.idm.manager.host"; ValueType: string; ValueName: ""; ValueData: "{app}\com.idm.host.json"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Microsoft\Edge\NativeMessagingHosts\com.idm.manager.host"; ValueType: string; ValueName: ""; ValueData: "{app}\com.idm.host.json"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Opera Software\Opera Stable\NativeMessagingHosts\com.idm.manager.host"; ValueType: string; ValueName: ""; ValueData: "{app}\com.idm.host.json"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Mozilla\NativeMessagingHosts\com.idm.manager.host"; ValueType: string; ValueName: ""; ValueData: "{app}\com.idm.host.json"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\Idm.App.exe"; ValueType: string; ValueName: ""; ValueData: "{app}\Idm.App.exe"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\Idm.App.exe"; ValueType: string; ValueName: "Path"; ValueData: "{app}"; Flags: uninsdeletekey
 
@@ -99,7 +99,7 @@ begin
   Manifest := ExpandConstant('{app}\com.idm.host.json');
   SetArrayLength(Lines, 12);
   Lines[0] := '{';
-  Lines[1] := '    "name": "com.idm.host",';
+  Lines[1] := '    "name": "com.idm.manager.host",';
   Lines[2] := '    "description": "Internet Download Manager native messaging host",';
   Lines[3] := '    "path": "' + JsonEscape(HostExe) + '",';
   Lines[4] := '    "type": "stdio",';

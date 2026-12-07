@@ -29,8 +29,24 @@ public sealed class DownloadCoordinator : IDownloadCoordinator
     public DownloadState StartJob(DownloadJob job)
     {
         ArgumentNullException.ThrowIfNull(job);
-        job.State = DownloadStateMachine.Transition(job.State, DownloadTrigger.Start);
-        Save(job);
+        switch (job.State)
+        {
+            case DownloadState.Created:
+            case DownloadState.Queued:
+                job.State = DownloadStateMachine.Transition(job.State, DownloadTrigger.Start);
+                Save(job);
+                break;
+            case DownloadState.Paused:
+                job.State = DownloadStateMachine.Transition(job.State, DownloadTrigger.Resume);
+                Save(job);
+                break;
+            case DownloadState.Failed:
+                job.State = DownloadStateMachine.Transition(job.State, DownloadTrigger.Retry);
+                job.State = DownloadStateMachine.Transition(job.State, DownloadTrigger.Start);
+                Save(job);
+                break;
+        }
+
         return job.State;
     }
 
@@ -38,7 +54,7 @@ public sealed class DownloadCoordinator : IDownloadCoordinator
     public DownloadState StopJob(DownloadJob job)
     {
         ArgumentNullException.ThrowIfNull(job);
-        if (job.State == DownloadState.Downloading)
+        if (job.State is DownloadState.Downloading or DownloadState.Resolving)
         {
             job.State = DownloadStateMachine.Transition(job.State, DownloadTrigger.Pause);
             Save(job);

@@ -105,7 +105,8 @@ function Publish-Projects {
     $projects = @(
         @{ Name = 'Idm.App'; Project = Join-Path $repoRoot 'src\Idm.App\Idm.App.csproj' },
         @{ Name = 'Idm.Host'; Project = Join-Path $repoRoot 'src\Idm.Host\Idm.Host.csproj' },
-        @{ Name = 'Idm.Cli'; Project = Join-Path $repoRoot 'src\Idm.Cli\Idm.Cli.csproj' }
+        @{ Name = 'Idm.Cli'; Project = Join-Path $repoRoot 'src\Idm.Cli\Idm.Cli.csproj' },
+        @{ Name = 'Idm.ChromePolicy'; Project = Join-Path $repoRoot 'src\Idm.ChromePolicy\Idm.ChromePolicy.csproj' }
     )
 
     $versionArgs = @()
@@ -179,7 +180,7 @@ New-Item -ItemType Directory -Path $publishRoot -Force | Out-Null
 # WPF, so their publish output contains a small WindowsBase reference assembly.
 # Copying that after the app would replace the real WindowsBase and the UI
 # would fail to start.
-foreach ($name in @('Idm.Host', 'Idm.Cli', 'Idm.App')) {
+foreach ($name in @('Idm.Host', 'Idm.Cli', 'Idm.ChromePolicy', 'Idm.App')) {
     Copy-Tree -Source (Join-Path $stagingRoot $name) -Destination $publishRoot
 }
 
@@ -196,10 +197,12 @@ Remove-Item -LiteralPath $stagingRoot -Recurse -Force
 $appExe = Join-Path $publishRoot 'Idm.App.exe'
 $hostExe = Join-Path $publishRoot 'Idm.Host.exe'
 $cliExe = Join-Path $publishRoot 'Idm.Cli.exe'
+$policyExe = Join-Path $publishRoot 'Idm.ChromePolicy.exe'
 if (-not (Test-Path -LiteralPath $appExe) -or
     -not (Test-Path -LiteralPath $hostExe) -or
-    -not (Test-Path -LiteralPath $cliExe)) {
-    throw "Publish folder is missing Idm.App.exe, Idm.Host.exe, or Idm.Cli.exe."
+    -not (Test-Path -LiteralPath $cliExe) -or
+    -not (Test-Path -LiteralPath $policyExe)) {
+    throw "Publish folder is missing Idm.App.exe, Idm.Host.exe, Idm.Cli.exe, or Idm.ChromePolicy.exe."
 }
 
 foreach ($extension in @('chromium', 'firefox')) {

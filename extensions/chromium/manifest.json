@@ -3,7 +3,7 @@
   "name": "Internet Download Manager",
   "version": "1.0.0",
   "description": "Sends download intents to Internet Download Manager.",
-  "permissions": ["nativeMessaging", "contextMenus", "storage", "webRequest"],
+  "permissions": ["nativeMessaging", "contextMenus", "storage", "webRequest", "downloads"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "background.js",

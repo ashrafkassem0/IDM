@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AssemblyName>Idm.ChromePolicy</AssemblyName>
+    <Product>Internet Download Manager</Product>
+    <Company>Internet Download Manager</Company>
+    <Description>تثبيت ملتقط التحميل على جوجل كروم</Description>
+  </PropertyGroup>
+
+</Project>

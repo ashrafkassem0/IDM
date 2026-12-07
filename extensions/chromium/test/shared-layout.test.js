@@ -45,7 +45,7 @@ test("both output folders load and collectLinks has one shared source", () => {
     }
 
     const firefoxManifest = JSON.parse(readFileSync(join(firefoxRoot, "manifest.json"), "utf8"));
-    assert.deepEqual(firefoxManifest.permissions, ["nativeMessaging", "contextMenus", "storage", "webRequest"]);
+    assert.deepEqual(firefoxManifest.permissions, ["nativeMessaging", "contextMenus", "storage", "webRequest", "downloads"]);
     assert.equal(firefoxManifest.permissions.includes("history"), false);
     assert.deepEqual(firefoxManifest.host_permissions, ["http://*/*", "https://*/*"]);
     assert.equal(

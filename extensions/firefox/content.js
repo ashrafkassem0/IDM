@@ -80,6 +80,32 @@ function adapt(raw, style) {
                 },
             },
         },
+        downloads: raw.downloads === undefined ? undefined : downloadApi(raw.downloads, raw.runtime, style),
+    };
+}
+function downloadApi(downloads, runtime, style) {
+    return {
+        onDeterminingFilename: {
+            addListener(callback) {
+                downloads.onDeterminingFilename.addListener((item, suggest) => {
+                    const address = typeof item.finalUrl === "string" && item.finalUrl.length > 0
+                        ? item.finalUrl
+                        : item.url;
+                    callback({
+                        id: item.id,
+                        url: address,
+                        filename: item.filename,
+                        referrer: item.referrer,
+                    }, suggest);
+                });
+            },
+        },
+        cancel(id) {
+            return send(style, downloads, runtime, downloads.cancel, [id]);
+        },
+        erase(id) {
+            return send(style, downloads, runtime, downloads.erase, [{ id }]);
+        },
     };
 }
 function send(style, owner, runtime, method, args) {
@@ -165,7 +191,7 @@ function assign(message, key, value) {
 }
 // Pure helpers for the extension and the node test. This file does not call browser APIs.
 
-const NativeHostName = "com.idm.host";
+const NativeHostName = "com.idm.manager.host";
 const WatchedExtensionsKey = "watchedExtensions";
 const IntentSource = {
     BrowserClick: "BrowserClick",
@@ -378,9 +404,70 @@ function isUnbalancedCloser(value, end, open, close) {
 // Pure capture rules. The extension list, site exceptions, and keys are arguments from the host.
 // This file does not call browser APIs and does not store those lists.
 const GetSettingsCommand = "GetSettings";
+const LeaveToBrowserCommand = "LeaveToBrowser";
 const PageRequestHeaderCommand = "PageRequestHeader";
 const DefaultForceKey = "Ctrl";
 const DefaultPreventKey = "Alt";
+/**
+ * Used when the host has not stored a capture list yet.
+ * Matches the categories seeded for a new library.
+ */
+const DefaultCaptureExtensions = [
+    "zip", "rar", "7z", "arj",
+    "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "csv",
+    "mp3", "wav", "flac", "aac", "ogg", "m4a", "wma",
+    "exe", "msi", "msix", "apk",
+    "mp4", "mkv", "avi", "mov", "wmv", "webm", "flv", "mpg", "mpeg",
+];
+function withDefaultExtensions(settings) {
+    if (settings.captureExtensions.length > 0) {
+        return settings;
+    }
+    return {
+        ...settings,
+        captureExtensions: DefaultCaptureExtensions,
+    };
+}
+/**
+ * True when Chrome's own download should be handed to the app.
+ * A blob or data address cannot be fetched again, so it stays in the browser.
+ */
+function isCapturedDownload(url, filename, extensions) {
+    if (extensions.length === 0) {
+        return false;
+    }
+    const address = url.trim().toLowerCase();
+    if (address.startsWith("blob:") || address.startsWith("data:")) {
+        return false;
+    }
+    if (isWatchedUrl(url, extensions)) {
+        return true;
+    }
+    const fromName = extensionOfName(filename);
+    if (fromName === null) {
+        return false;
+    }
+    for (const listed of extensions) {
+        const core = listed.trim().replace(/^\.+/, "").toLowerCase();
+        if (core.length > 0 && core === fromName) {
+            return true;
+        }
+    }
+    return false;
+}
+function extensionOfName(filename) {
+    const trimmed = filename.trim();
+    if (trimmed.length === 0) {
+        return null;
+    }
+    const slash = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+    const base = slash >= 0 ? trimmed.slice(slash + 1) : trimmed;
+    const dot = base.lastIndexOf(".");
+    if (dot <= 0 || dot === base.length - 1) {
+        return null;
+    }
+    return base.slice(dot + 1).toLowerCase();
+}
 /**
  * Reads the host's GetSettings payload.
  * A failed or incomplete payload returns null so the caller does not invent an extension list.
@@ -550,10 +637,11 @@ document.addEventListener("click", (event) => {
         preventKey: rules.preventKey,
     });
     if (action !== "send") {
+        if (isCapturedDownload(url, "", rules.captureExtensions)) {
+            void getBrowser().runtime.sendMessage({ command: LeaveToBrowserCommand, url });
+        }
         return;
     }
-    event.preventDefault();
-    event.stopPropagation();
     const referrer = location.href;
     void getBrowser().runtime.sendMessage(createBrowserIntent({
         url,

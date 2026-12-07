@@ -1,7 +1,7 @@
 // Pure helpers for the extension and the node test. This file does not call browser APIs.
 import { createBrowserIntent, createVideoPanelIntent, IntentField, isUserClickSource, VideoPanelSource, } from "./intent.js";
 export { createBrowserIntent, createVideoPanelIntent, IntentField, isUserClickSource, VideoPanelSource };
-export const NativeHostName = "com.idm.host";
+export const NativeHostName = "com.idm.manager.host";
 export const WatchedExtensionsKey = "watchedExtensions";
 export const IntentSource = {
     BrowserClick: "BrowserClick",

@@ -2,7 +2,7 @@
 // A prevented click is left to the page. This script does not keep an extension list of its own.
 import { getBrowser } from "./browserApi.js";
 import { createBrowserIntent, createVideoPanelIntent, IntentSource } from "./intake.js";
-import { decideCapture, PageRequestHeaderCommand, parseCaptureSettings } from "./captureRules.js";
+import { decideCapture, isCapturedDownload, LeaveToBrowserCommand, PageRequestHeaderCommand, parseCaptureSettings } from "./captureRules.js";
 const GetObservedRequestsCommand = "GetObservedRequests";
 const MediaWatchCommand = "MediaWatch";
 const MediaRequestsChangedCommand = "MediaRequestsChanged";
@@ -40,10 +40,11 @@ document.addEventListener("click", (event) => {
         preventKey: rules.preventKey,
     });
     if (action !== "send") {
+        if (isCapturedDownload(url, "", rules.captureExtensions)) {
+            void getBrowser().runtime.sendMessage({ command: LeaveToBrowserCommand, url });
+        }
         return;
     }
-    event.preventDefault();
-    event.stopPropagation();
     const referrer = location.href;
     void getBrowser().runtime.sendMessage(createBrowserIntent({
         url,

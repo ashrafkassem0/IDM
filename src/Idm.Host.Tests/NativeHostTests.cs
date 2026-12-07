@@ -113,7 +113,7 @@ public class NativeHostTests
         var root = document.RootElement;
 
         Assert.Equal(JsonValueKind.Object, root.ValueKind);
-        Assert.Equal("com.idm.host", root.GetProperty("name").GetString());
+        Assert.Equal("com.idm.manager.host", root.GetProperty("name").GetString());
         Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("description").GetString()));
         Assert.Equal("Idm.Host.exe", root.GetProperty("path").GetString());
         Assert.Equal("stdio", root.GetProperty("type").GetString());

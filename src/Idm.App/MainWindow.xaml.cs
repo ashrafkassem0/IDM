@@ -3,6 +3,8 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shell;
 using System.Windows.Threading;
+using Idm.App.Browser;
+using Idm.App.Composition;
 using Idm.App.Intake;
 using Idm.App.Resources;
 using Idm.App.Shell;
@@ -34,6 +36,7 @@ public partial class MainWindow : Window
     private PipeServer? _pipe;
     private HttpZipRangeReader? _archiveReader;
     private DateTime _speedClock;
+    private AppSession? _session;
 
     /// <summary>Creates the window with an empty data context.</summary>
     public MainWindow()
@@ -55,12 +58,20 @@ public partial class MainWindow : Window
         DataContext = viewModel;
     }
 
+    /// <summary>Connects options, the scheduler, and browser installation to <paramref name="session"/>.</summary>
+    public void UseSession(AppSession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        _session = session;
+    }
+
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (_viewModel is not null)
         {
             _viewModel.Commands.ShowFileInfo = null;
             _viewModel.ShowDroppedFileInfo = null;
+            _viewModel.BrowserDownloadStarted = null;
         }
 
         _viewModel = e.NewValue as MainViewModel;
@@ -68,6 +79,7 @@ public partial class MainWindow : Window
         {
             _viewModel.Commands.ShowFileInfo = () => ShowFileInfo(IntentSource.Manual);
             _viewModel.ShowDroppedFileInfo = OnDroppedFileInfo;
+            _viewModel.BrowserDownloadStarted = BringForward;
         }
 
         _speed.Reset();
@@ -478,6 +490,117 @@ public partial class MainWindow : Window
     private void OnShowDropTarget(object sender, RoutedEventArgs e)
     {
         ShowDropTarget();
+    }
+
+    private void OnStopAll(object sender, RoutedEventArgs e)
+    {
+        _viewModel?.StopAll();
+    }
+
+    private void OnDeleteCompleted(object sender, RoutedEventArgs e)
+    {
+        var viewModel = _viewModel;
+        if (viewModel is null)
+        {
+            return;
+        }
+
+        var answer = MessageBox.Show(
+            UiText.Get("DeleteCompleted.Confirm"),
+            UiText.Get("Shell.DeleteCompleted"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        viewModel.DeleteCompleted();
+    }
+
+    private void OnStartQueue(object sender, RoutedEventArgs e)
+    {
+        var viewModel = _viewModel;
+        if (viewModel is null)
+        {
+            return;
+        }
+
+        Guid? queueId = viewModel.SelectedNode is { Kind: TreeNodeKind.Queue, Id: Guid id } ? id : null;
+        var started = viewModel.StartWaiting(queueId);
+        if (started == 0)
+        {
+            MessageBox.Show(
+                UiText.Get("Scheduler.NoneWaiting"),
+                UiText.Get("Shell.StartQueue"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+    }
+
+    private void OnShowScheduler(object sender, RoutedEventArgs e)
+    {
+        var viewModel = _viewModel;
+        if (viewModel is null)
+        {
+            return;
+        }
+
+        var window = new SchedulerWindow(viewModel) { Owner = this };
+        window.ShowDialog();
+    }
+
+    private void OnShowOptions(object sender, RoutedEventArgs e)
+    {
+        var session = _session;
+        if (session is null)
+        {
+            return;
+        }
+
+        var window = new OptionsWindow(session.Settings, session.Remember, () => session.InstallBrowser(openChrome: true))
+        {
+            Owner = this,
+        };
+        window.ShowDialog();
+    }
+
+    private void OnInstallBrowser(object sender, RoutedEventArgs e)
+    {
+        var session = _session;
+        if (session is null)
+        {
+            return;
+        }
+
+        var result = session.InstallBrowser(openChrome: true);
+        MessageBox.Show(
+            OptionsWindow.Describe(result),
+            UiText.Get("Menu.InstallBrowser"),
+            MessageBoxButton.OK,
+            result.Status == BrowserInstallStatus.Ready ? MessageBoxImage.Information : MessageBoxImage.Warning);
+    }
+
+    private void OnAbout(object sender, RoutedEventArgs e)
+    {
+        MessageBox.Show(
+            UiText.Get("About.Body"),
+            UiText.Get("App.Title"),
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+    }
+
+    private void BringForward()
+    {
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Show();
+        Topmost = true;
+        Activate();
+        Topmost = false;
     }
 
     private void OnDroppedFileInfo(DownloadIntent intent)

@@ -10,7 +10,7 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel, IsDesignTimeCreatable=False}"
         Title="{loc:Text Key=App.Title}"
-        Icon="/Assets/app.ico"
+        Icon="pack://application:,,,/Idm.App;component/Assets/app.ico"
         Language="ar"
         FlowDirection="RightToLeft"
         FontFamily="Cairo, Segoe UI"
@@ -49,7 +49,8 @@
                                 Background="{TemplateBinding Background}"
                                 CornerRadius="{DynamicResource Theme.Radius.Small}"
                                 Padding="{TemplateBinding Padding}"
-                                SnapsToDevicePixels="True">
+                                SnapsToDevicePixels="True"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -131,38 +132,39 @@
         </Style>
         <Style TargetType="MenuItem">
             <Setter Property="Foreground" Value="{DynamicResource Theme.TextSecondary}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="MenuItem">
-                        <Border x:Name="Item"
-                                Background="Transparent"
-                                CornerRadius="{DynamicResource Theme.Radius.Small}"
-                                Padding="{TemplateBinding Padding}"
-                                SnapsToDevicePixels="True">
-                            <Grid>
+                        <Grid SnapsToDevicePixels="True">
+                            <Popup x:Name="PART_Popup"
+                                   Placement="Bottom"
+                                   PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                                   AllowsTransparency="True"
+                                   Focusable="False"
+                                   PopupAnimation="Fade"
+                                   IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <Border Background="{DynamicResource Theme.Card}"
+                                        BorderBrush="{DynamicResource Theme.Border}"
+                                        BorderThickness="1"
+                                        CornerRadius="{DynamicResource Theme.Radius.Small}"
+                                        Padding="4"
+                                        MinWidth="220">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                </Border>
+                            </Popup>
+                            <Border x:Name="Item"
+                                    Background="Transparent"
+                                    CornerRadius="{DynamicResource Theme.Radius.Small}"
+                                    Padding="{TemplateBinding Padding}"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
                                 <ContentPresenter ContentSource="Header"
                                                   RecognizesAccessKey="True"
                                                   VerticalAlignment="Center" />
-                                <Popup x:Name="PART_Popup"
-                                       Placement="Bottom"
-                                       PlacementTarget="{Binding ElementName=Item}"
-                                       IsOpen="{TemplateBinding IsSubmenuOpen}"
-                                       AllowsTransparency="True"
-                                       Focusable="False"
-                                       PopupAnimation="Fade">
-                                    <Border Background="{DynamicResource Theme.Card}"
-                                            BorderBrush="{DynamicResource Theme.Border}"
-                                            BorderThickness="1"
-                                            CornerRadius="{DynamicResource Theme.Radius.Small}"
-                                            Padding="4"
-                                            MinWidth="180">
-                                        <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
-                                    </Border>
-                                </Popup>
-                            </Grid>
-                        </Border>
+                            </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="Role" Value="SubmenuHeader">
                                 <Setter TargetName="PART_Popup" Property="Placement" Value="Left" />
@@ -229,17 +231,35 @@
                                            Foreground="{DynamicResource Theme.Text}" />
                                 <Border Width="1" Height="20" Margin="12,0" Background="{DynamicResource Theme.Border}" />
                                 <Menu VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                                    <MenuItem Header="{loc:Text Key=Menu.Tasks}" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                                    <MenuItem Header="{loc:Text Key=Menu.Tasks}" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                        <MenuItem Header="{loc:Text Key=Shell.AddUrl}" Click="OnAddUrl" />
+                                        <MenuItem Header="{loc:Text Key=Menu.ImportTextFile}" Click="OnImportTextFile" />
+                                        <MenuItem Header="{loc:Text Key=Shell.StopAll}" Click="OnStopAll" />
+                                        <MenuItem Header="{loc:Text Key=Menu.Exit}" Click="OnCloseWindow" />
+                                    </MenuItem>
                                     <MenuItem Header="{loc:Text Key=Menu.File}" shell:WindowChrome.IsHitTestVisibleInChrome="True">
                                         <MenuItem Header="{loc:Text Key=Menu.Import}">
                                             <MenuItem Header="{loc:Text Key=Menu.ImportTextFile}" Click="OnImportTextFile" />
                                         </MenuItem>
+                                        <MenuItem Header="{loc:Text Key=Menu.Exit}" Click="OnCloseWindow" />
                                     </MenuItem>
-                                    <MenuItem Header="{loc:Text Key=Menu.Downloads}" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                                    <MenuItem Header="{loc:Text Key=Menu.Downloads}" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                        <MenuItem Header="{loc:Text Key=Shell.Resume}" Command="{Binding Commands.Start}" />
+                                        <MenuItem Header="{loc:Text Key=Main.Stop}" Command="{Binding Commands.Stop}" />
+                                        <MenuItem Header="{loc:Text Key=Shell.StopAll}" Click="OnStopAll" />
+                                        <MenuItem Header="{loc:Text Key=Main.Delete}" Command="{Binding Commands.Delete}" />
+                                        <MenuItem Header="{loc:Text Key=Shell.DeleteCompleted}" Click="OnDeleteCompleted" />
+                                        <MenuItem Header="{loc:Text Key=Shell.StartQueue}" Click="OnStartQueue" />
+                                    </MenuItem>
                                     <MenuItem Header="{loc:Text Key=Menu.View}" shell:WindowChrome.IsHitTestVisibleInChrome="True">
                                         <MenuItem Header="{loc:Text Key=Menu.ShowDropTarget}" Click="OnShowDropTarget" />
+                                        <MenuItem Header="{loc:Text Key=Shell.Scheduler}" Click="OnShowScheduler" />
+                                        <MenuItem Header="{loc:Text Key=Shell.Options}" Click="OnShowOptions" />
                                     </MenuItem>
-                                    <MenuItem Header="{loc:Text Key=Menu.Help}" shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                                    <MenuItem Header="{loc:Text Key=Menu.Help}" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                        <MenuItem Header="{loc:Text Key=Menu.InstallBrowser}" Click="OnInstallBrowser" />
+                                        <MenuItem Header="{loc:Text Key=Menu.About}" Click="OnAbout" />
+                                    </MenuItem>
                                 </Menu>
                             </StackPanel>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,8,0">
@@ -272,7 +292,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
                                 <Button Style="{StaticResource AddUrlButton}" Margin="4" Click="OnAddUrl">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock FontFamily="Segoe MDL2 Assets"
@@ -316,7 +336,7 @@
                                                 <TextBlock Text="{loc:Text Key=Main.Stop}" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </Button>
-                                        <Button Style="{StaticResource CommandButton}" IsEnabled="False">
+                                        <Button Style="{StaticResource CommandButton}" Click="OnStopAll" shell:WindowChrome.IsHitTestVisibleInChrome="True">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock FontFamily="Segoe MDL2 Assets"
                                                            FontSize="14"
@@ -350,7 +370,7 @@
                                                 <TextBlock Text="{loc:Text Key=Main.Delete}" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </Button>
-                                        <Button Style="{StaticResource CommandButton}" IsEnabled="False">
+                                        <Button Style="{StaticResource CommandButton}" Click="OnDeleteCompleted" shell:WindowChrome.IsHitTestVisibleInChrome="True">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock FontFamily="Segoe MDL2 Assets"
                                                            FontSize="14"
@@ -372,7 +392,7 @@
                                         Margin="4"
                                         VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
-                                        <Button Style="{StaticResource CommandButton}" IsEnabled="False">
+                                        <Button Style="{StaticResource CommandButton}" Click="OnShowScheduler" shell:WindowChrome.IsHitTestVisibleInChrome="True">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock FontFamily="Segoe MDL2 Assets"
                                                            FontSize="14"
@@ -384,7 +404,7 @@
                                                 <TextBlock Text="{loc:Text Key=Shell.Scheduler}" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </Button>
-                                        <Button Style="{StaticResource CommandButton}" IsEnabled="False">
+                                        <Button Style="{StaticResource CommandButton}" Click="OnStartQueue" shell:WindowChrome.IsHitTestVisibleInChrome="True">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock FontFamily="Segoe MDL2 Assets"
                                                            FontSize="14"
@@ -396,7 +416,7 @@
                                                 <TextBlock Text="{loc:Text Key=Shell.StartQueue}" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </Button>
-                                        <Button Style="{StaticResource CommandButton}" IsEnabled="False">
+                                        <Button Style="{StaticResource CommandButton}" Click="OnShowOptions" shell:WindowChrome.IsHitTestVisibleInChrome="True">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock FontFamily="Segoe MDL2 Assets"
                                                            FontSize="14"

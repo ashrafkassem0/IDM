@@ -132,6 +132,15 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Add, start, stop, and delete commands bound by the main window.</summary>
     public DownloadCommands Commands { get; }
 
+    /// <summary>Queues loaded for this window, in stored order.</summary>
+    public IReadOnlyList<DownloadQueue> Queues => _queues;
+
+    /// <summary>
+    /// Raised after a stored job changes state.
+    /// The download transport listens and opens or closes the connection.
+    /// </summary>
+    public event Action<DownloadJob>? JobUpdated;
+
     /// <summary>
     /// The sidebar selection. A queue shows jobs with that queue id.
     /// A category shows jobs in that category. All downloads, and the grabber node, show every loaded job.
@@ -422,6 +431,71 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Starts a browser capture immediately and brings the main window forward.
+    /// An address that is already paused, queued, or failed is resumed instead of added again.
+    /// Returns an error when no job was started. This method does not open the file-info dialog.
+    /// </summary>
+    public string? AcceptBrowserDownload(DownloadIntent intent)
+    {
+        ArgumentNullException.ThrowIfNull(intent);
+        var decision = new AddDownloadHandler(_repository).Evaluate(intent, silentMode: true);
+        if (!decision.Succeeded || decision.Intent is null)
+        {
+            return "The address was rejected.";
+        }
+
+        var url = decision.Intent.Url;
+        foreach (var existing in _jobsById.Values.ToArray())
+        {
+            if (!string.Equals(existing.Url, url, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (existing.State is DownloadState.Completed)
+            {
+                continue;
+            }
+
+            if (existing.State is DownloadState.Paused or DownloadState.Failed or DownloadState.Queued or DownloadState.Created)
+            {
+                _coordinator.StartJob(existing);
+                OnJobChanged(existing);
+            }
+
+            BrowserDownloadStarted?.Invoke();
+            return null;
+        }
+
+        if (!CanShowDownloadInfo)
+        {
+            return "No download category is available.";
+        }
+
+        CompleteSilentAdd(url, decision.Intent.Source);
+        var started = false;
+        foreach (var existing in _jobsById.Values)
+        {
+            if (string.Equals(existing.Url, url, StringComparison.OrdinalIgnoreCase))
+            {
+                started = true;
+                break;
+            }
+        }
+
+        if (!started)
+        {
+            return "The download was not created.";
+        }
+
+        BrowserDownloadStarted?.Invoke();
+        return null;
+    }
+
+    /// <summary>Raised after a browser capture starts or resumes a job.</summary>
+    public Action? BrowserDownloadStarted { get; set; }
+
+    /// <summary>
     /// Builds the text-file review. Confirm records the remaining lines and does not insert a row.
     /// The queue list is the one loaded for this window.
     /// </summary>
@@ -501,6 +575,7 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>
     /// Shows a job the file-info dialog kept. Call this on the window thread.
+    /// The new row is selected so start, stop, and delete apply to it.
     /// </summary>
     public void ShowSavedJob(DownloadJob job)
     {
@@ -508,12 +583,128 @@ public sealed class MainViewModel : ObservableObject
         if (_jobsById.ContainsKey(job.Id))
         {
             _jobsById[job.Id] = job;
+            SelectJob(job.Id);
             OnJobChanged(job);
             return;
         }
 
         _jobsById.Add(job.Id, job);
-        Jobs.Add(new DownloadItemViewModel(job, FindQueue(_queues, job.QueueId)));
+        var item = new DownloadItemViewModel(job, FindQueue(_queues, job.QueueId));
+        Watch(item);
+        Jobs.Add(item);
+        SelectedItem = item;
+        OnJobChanged(job);
+    }
+
+    /// <summary>
+    /// Refreshes the row for <paramref name="job"/> after a transfer changes it.
+    /// Call this on the window thread.
+    /// </summary>
+    public void ShowJobUpdate(DownloadJob job)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        if (!_jobsById.ContainsKey(job.Id))
+        {
+            return;
+        }
+
+        _jobsById[job.Id] = job;
+        OnJobChanged(job);
+        Progress.Report(new JobProgressUpdate(
+            job.Id,
+            job.ReceivedBytes,
+            job.TotalBytes > 0 ? job.TotalBytes : null));
+    }
+
+    /// <summary>
+    /// Starts every created, queued, paused, or failed job.
+    /// When <paramref name="queueId"/> is set, only jobs in that queue are started.
+    /// </summary>
+    public int StartWaiting(Guid? queueId)
+    {
+        var started = 0;
+        foreach (var job in _jobsById.Values.ToArray())
+        {
+            if (queueId is Guid id && job.QueueId != id)
+            {
+                continue;
+            }
+
+            if (job.State is not (DownloadState.Created or DownloadState.Queued or DownloadState.Paused or DownloadState.Failed))
+            {
+                continue;
+            }
+
+            _coordinator.StartJob(job);
+            OnJobChanged(job);
+            if (job.State == DownloadState.Resolving)
+            {
+                started++;
+            }
+        }
+
+        return started;
+    }
+
+    /// <summary>Pauses every job that is resolving or downloading.</summary>
+    public int StopAll()
+    {
+        var stopped = 0;
+        foreach (var job in _jobsById.Values.ToArray())
+        {
+            if (job.State is not (DownloadState.Downloading or DownloadState.Resolving))
+            {
+                continue;
+            }
+
+            _coordinator.StopJob(job);
+            OnJobChanged(job);
+            stopped++;
+        }
+
+        return stopped;
+    }
+
+    /// <summary>
+    /// Removes every completed job from the list and deletes its temporary file.
+    /// The finished file stays on disk.
+    /// </summary>
+    public int DeleteCompleted()
+    {
+        var removed = 0;
+        foreach (var job in _jobsById.Values.ToArray())
+        {
+            if (job.State != DownloadState.Completed)
+            {
+                continue;
+            }
+
+            _coordinator.DeleteJob(job);
+            OnJobRemoved(job);
+            removed++;
+        }
+
+        RefreshCounts();
+        return removed;
+    }
+
+    /// <summary>
+    /// Starts jobs left in resolving or downloading by a previous process.
+    /// A paused job stays paused.
+    /// </summary>
+    public void ResumeInterrupted()
+    {
+        foreach (var job in _jobsById.Values.ToArray())
+        {
+            if (job.State is not (DownloadState.Downloading or DownloadState.Resolving))
+            {
+                continue;
+            }
+
+            job.State = DownloadStateMachine.Transition(job.State, DownloadTrigger.Pause);
+            _coordinator.StartJob(job);
+            OnJobChanged(job);
+        }
     }
 
     /// <summary>
@@ -623,7 +814,20 @@ public sealed class MainViewModel : ObservableObject
             RefreshCounts();
             CollectionViewSource.GetDefaultView(Jobs).Refresh();
             SyncCheckedJobs();
+            JobUpdated?.Invoke(job);
             return;
+        }
+    }
+
+    private void SelectJob(Guid id)
+    {
+        foreach (var item in Jobs)
+        {
+            if (item.Id == id)
+            {
+                SelectedItem = item;
+                return;
+            }
         }
     }
 

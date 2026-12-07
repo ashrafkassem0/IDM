@@ -138,4 +138,27 @@
   <data name="Details.SegmentComplete" xml:space="preserve"><value>Finished</value></data>
   <data name="Details.SegmentFailed" xml:space="preserve"><value>Failed</value></data>
   <data name="Fallback.EnglishOnly" xml:space="preserve"><value>Fixed English message</value><comment>Arabic omits this key so the UI can fall back to English.</comment></data>
+  <data name="Menu.Exit" xml:space="preserve"><value>Exit</value></data>
+  <data name="Menu.InstallBrowser" xml:space="preserve"><value>Install browser capture on Google Chrome</value></data>
+  <data name="Menu.About" xml:space="preserve"><value>About</value></data>
+  <data name="About.Body" xml:space="preserve"><value>Download manager. Start, stop, and resume run from the toolbar, and the capture extension is registered with Google Chrome.</value></data>
+  <data name="Options.Title" xml:space="preserve"><value>Options</value></data>
+  <data name="Options.Theme" xml:space="preserve"><value>Theme</value></data>
+  <data name="Options.Light" xml:space="preserve"><value>Light</value></data>
+  <data name="Options.Dark" xml:space="preserve"><value>Dark</value></data>
+  <data name="Options.Browser" xml:space="preserve"><value>Browser capture</value></data>
+  <data name="Options.BrowserHint" xml:space="preserve"><value>Installs the extension for Google Chrome and Edge. Restart the browser after installing.</value></data>
+  <data name="Options.Install" xml:space="preserve"><value>Install on Google Chrome</value></data>
+  <data name="Options.Installed" xml:space="preserve"><value>Capture is registered. Quit Google Chrome completely, then open it again.</value></data>
+  <data name="Options.ChromeRestart" xml:space="preserve"><value>Google Chrome on this computer will not silently install an extension from outside the store. Chrome will restart once so the capture extension can be added. Save your pages, then choose Yes.</value></data>
+  <data name="Options.ChromeLoaded" xml:space="preserve"><value>The capture extension is installed in Google Chrome. If Chrome mentions developer mode, leave the extension enabled.</value></data>
+  <data name="Options.ChromeManual" xml:space="preserve"><value>Google Chrome on this computer will not silently install an extension from outside the store. On the page that opened, turn on Developer mode, choose Load unpacked, and select this folder: {0}</value></data>
+  <data name="Options.MissingExtension" xml:space="preserve"><value>The extension files were not found next to the program.</value></data>
+  <data name="Options.MissingHost" xml:space="preserve"><value>The native host was not found next to the program.</value></data>
+  <data name="Options.PolicyConsent" xml:space="preserve"><value>Windows will ask for permission. Choose Yes to install the capture extension on Google Chrome.</value></data>
+  <data name="Options.InstallFailed" xml:space="preserve"><value>The capture extension could not be installed.</value></data>
+  <data name="Scheduler.Title" xml:space="preserve"><value>Scheduler</value></data>
+  <data name="Scheduler.Hint" xml:space="preserve"><value>Pick a queue and start it. With no selection, every waiting download starts.</value></data>
+  <data name="Scheduler.NoneWaiting" xml:space="preserve"><value>There are no downloads waiting to start.</value></data>
+  <data name="DeleteCompleted.Confirm" xml:space="preserve"><value>Remove every completed download from the list? Finished files stay on disk.</value></data>
 </root>

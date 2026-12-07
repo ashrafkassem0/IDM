@@ -15,13 +15,15 @@ public interface IDownloadCoordinator
     void AddJob();
 
     /// <summary>
-    /// Moves <paramref name="job"/> with <see cref="DownloadTrigger.Start"/>.
-    /// A queued job becomes <see cref="DownloadState.Resolving"/>.
+    /// Moves <paramref name="job"/> toward <see cref="DownloadState.Resolving"/>.
+    /// Created and queued jobs start. A paused job resumes. A failed job is queued again and then started.
+    /// A job that is already resolving, downloading, assembling, scanning, or completed keeps its state.
     /// </summary>
     DownloadState StartJob(DownloadJob job);
 
     /// <summary>
-    /// Pauses a downloading job. A job that is not downloading keeps its state.
+    /// Pauses a downloading or resolving job.
+    /// Any other state is left as it is.
     /// </summary>
     DownloadState StopJob(DownloadJob job);
 

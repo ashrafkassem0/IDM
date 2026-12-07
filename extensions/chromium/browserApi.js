@@ -80,6 +80,32 @@ function adapt(raw, style) {
                 },
             },
         },
+        downloads: raw.downloads === undefined ? undefined : downloadApi(raw.downloads, raw.runtime, style),
+    };
+}
+function downloadApi(downloads, runtime, style) {
+    return {
+        onDeterminingFilename: {
+            addListener(callback) {
+                downloads.onDeterminingFilename.addListener((item, suggest) => {
+                    const address = typeof item.finalUrl === "string" && item.finalUrl.length > 0
+                        ? item.finalUrl
+                        : item.url;
+                    callback({
+                        id: item.id,
+                        url: address,
+                        filename: item.filename,
+                        referrer: item.referrer,
+                    }, suggest);
+                });
+            },
+        },
+        cancel(id) {
+            return send(style, downloads, runtime, downloads.cancel, [id]);
+        },
+        erase(id) {
+            return send(style, downloads, runtime, downloads.erase, [{ id }]);
+        },
     };
 }
 function send(style, owner, runtime, method, args) {

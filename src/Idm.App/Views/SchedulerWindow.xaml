@@ -1,0 +1,24 @@
+<Window x:Class="Idm.App.Views.SchedulerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:Idm.App.Resources"
+        Title="{loc:Text Key=Scheduler.Title}"
+        Language="ar"
+        FlowDirection="RightToLeft"
+        Width="420"
+        Height="320"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{DynamicResource Theme.Surface}"
+        Foreground="{DynamicResource Theme.Text}">
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Text="{loc:Text Key=Scheduler.Hint}" TextWrapping="Wrap" Margin="0,0,0,8" />
+        <Button DockPanel.Dock="Bottom"
+                Content="{loc:Text Key=Shell.StartQueue}"
+                HorizontalAlignment="Left"
+                Padding="12,6"
+                Margin="0,12,0,0"
+                Click="OnStart" />
+        <ListBox x:Name="Queues" />
+    </DockPanel>
+</Window>

@@ -137,4 +137,27 @@
   <data name="Details.SegmentActive" xml:space="preserve"><value>قيد الاستلام</value></data>
   <data name="Details.SegmentComplete" xml:space="preserve"><value>اكتمل</value></data>
   <data name="Details.SegmentFailed" xml:space="preserve"><value>فشل</value></data>
+  <data name="Menu.Exit" xml:space="preserve"><value>خروج</value></data>
+  <data name="Menu.InstallBrowser" xml:space="preserve"><value>تثبيت الملتقط على جوجل كروم</value></data>
+  <data name="Menu.About" xml:space="preserve"><value>حول البرنامج</value></data>
+  <data name="About.Body" xml:space="preserve"><value>مدير التحميل. التحميل والإيقاف والاستئناف تعمل من شريط الأوامر، والملتقط يُسجَّل في جوجل كروم.</value></data>
+  <data name="Options.Title" xml:space="preserve"><value>خيارات</value></data>
+  <data name="Options.Theme" xml:space="preserve"><value>المظهر</value></data>
+  <data name="Options.Light" xml:space="preserve"><value>فاتح</value></data>
+  <data name="Options.Dark" xml:space="preserve"><value>داكن</value></data>
+  <data name="Options.Browser" xml:space="preserve"><value>ملتقط المتصفح</value></data>
+  <data name="Options.BrowserHint" xml:space="preserve"><value>يثبت الإضافة على جوجل كروم وإيدج. أعد تشغيل المتصفح بعد التثبيت.</value></data>
+  <data name="Options.Install" xml:space="preserve"><value>تثبيت على جوجل كروم</value></data>
+  <data name="Options.Installed" xml:space="preserve"><value>تم تسجيل الملتقط. أغلق جوجل كروم بالكامل ثم افتحه من جديد ليكتمل التثبيت.</value></data>
+  <data name="Options.ChromeRestart" xml:space="preserve"><value>جوجل كروم لا يثبّت إضافات خارج المتجر تلقائياً على هذا الجهاز. لتثبيت الملتقط سيعاد تشغيل كروم مرة واحدة. احفظ صفحاتك ثم اضغط نعم.</value></data>
+  <data name="Options.ChromeLoaded" xml:space="preserve"><value>تم تثبيت الملتقط في جوجل كروم. إن ظهرت رسالة عن وضع المطوّر، اترك الإضافة مفعّلة.</value></data>
+  <data name="Options.ChromeManual" xml:space="preserve"><value>جوجل كروم على هذا الجهاز لا يثبّت إضافات من خارج المتجر تلقائياً. من الصفحة التي فُتحت: فعّل Developer mode، ثم Load unpacked، ثم اختر المجلد: {0}</value></data>
+  <data name="Options.MissingExtension" xml:space="preserve"><value>ملفات الإضافة غير موجودة بجانب البرنامج.</value></data>
+  <data name="Options.MissingHost" xml:space="preserve"><value>برنامج المضيف غير موجود بجانب البرنامج.</value></data>
+  <data name="Options.PolicyConsent" xml:space="preserve"><value>سيظهر طلب صلاحيات ويندوز. اضغط نعم لتثبيت الملتقط على جوجل كروم.</value></data>
+  <data name="Options.InstallFailed" xml:space="preserve"><value>تعذر تثبيت الملتقط.</value></data>
+  <data name="Scheduler.Title" xml:space="preserve"><value>المجدول</value></data>
+  <data name="Scheduler.Hint" xml:space="preserve"><value>اختر قائمة ثم ابدأها. بدون اختيار تُبدأ كل التحميلات المنتظرة.</value></data>
+  <data name="Scheduler.NoneWaiting" xml:space="preserve"><value>لا توجد تحميلات بانتظار البدء.</value></data>
+  <data name="DeleteCompleted.Confirm" xml:space="preserve"><value>حذف كل التحميلات المكتملة من القائمة؟ الملفات المنتهية تبقى على القرص.</value></data>
 </root>

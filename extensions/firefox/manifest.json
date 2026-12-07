@@ -14,7 +14,8 @@
     "nativeMessaging",
     "contextMenus",
     "storage",
-    "webRequest"
+    "webRequest",
+    "downloads"
   ],
   "host_permissions": [
     "http://*/*",

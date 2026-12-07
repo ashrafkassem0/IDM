@@ -18,7 +18,7 @@ const manifest = {
             strict_min_version: "115.0",
         },
     },
-    permissions: ["nativeMessaging", "contextMenus", "storage", "webRequest"],
+    permissions: ["nativeMessaging", "contextMenus", "storage", "webRequest", "downloads"],
     host_permissions: ["http://*/*", "https://*/*"],
     background: {
         scripts: ["background.js"],

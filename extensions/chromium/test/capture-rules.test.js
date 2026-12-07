@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { decideCapture, parseCaptureSettings } from "../../shared/dist/captureRules.js";
+import { decideCapture, isCapturedDownload, parseCaptureSettings, withDefaultExtensions } from "../../shared/dist/captureRules.js";
 
 const quiet = { alt: false, ctrl: false, shift: false, meta: false };
 
@@ -161,4 +161,28 @@ test("capture rules take the extension list as an argument and GetSettings is no
     assert.match(content, /extensions: rules\.captureExtensions/);
     assert.equal(rulesSource.includes("chrome.storage.local.set"), false);
     assert.match(rulesSource, /extensions: readonly string\[\]/);
+});
+
+test("a browser download is captured from the address or the file name", () => {
+    const extensions = ["zip", "pdf"];
+    assert.equal(isCapturedDownload("https://cdn.example/file.zip?x=1", "", extensions), true);
+    assert.equal(isCapturedDownload("https://cdn.example/download", "C:\\Users\\a\\report.pdf", extensions), true);
+    assert.equal(isCapturedDownload("https://cdn.example/download", "report.txt", extensions), false);
+    assert.equal(isCapturedDownload("blob:https://cdn.example/uuid", "file.zip", extensions), false);
+    assert.equal(isCapturedDownload("https://cdn.example/file.zip", "", []), false);
+
+    const filled = withDefaultExtensions({
+        captureExtensions: [],
+        siteExceptions: [],
+        forceKey: "Ctrl",
+        preventKey: "Alt",
+    });
+    assert.equal(filled.captureExtensions.includes("pdf"), true);
+    const kept = withDefaultExtensions({
+        captureExtensions: ["bin"],
+        siteExceptions: [],
+        forceKey: "Ctrl",
+        preventKey: "Alt",
+    });
+    assert.deepEqual(kept.captureExtensions, ["bin"]);
 });

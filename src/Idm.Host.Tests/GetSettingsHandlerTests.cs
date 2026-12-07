@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Idm.Application.Settings;
 using Idm.Domain.Settings;
+using Idm.Infrastructure.Persistence;
 using Xunit;
 
 namespace Idm.Host.Tests;
@@ -37,6 +38,36 @@ public class GetSettingsHandlerTests
         Assert.Equal("Ctrl", defaultReply.ForceKey);
         Assert.Equal(AppSettings.DefaultPreventCaptureKey, defaultReply.PreventKey);
         Assert.Equal("Alt", defaultReply.PreventKey);
+    }
+
+    [Fact]
+    public void EmptyCaptureListUsesCategoryExtensions()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "idm-capture-" + Guid.NewGuid().ToString("N"));
+        var database = new IdmDb(Path.Combine(directory, "idm.sqlite"));
+        try
+        {
+            new CategorySeeder(database, directory).Seed();
+            var empty = new AppSettings([], [], [], quota: null, AppTheme.Light, silentMode: false);
+            using var handler = new GetSettingsHandler(new MemorySettingsStore(empty), database);
+            var reply = handler.Handle();
+
+            Assert.Contains("pdf", reply.CaptureExtensions);
+            Assert.Contains("zip", reply.CaptureExtensions);
+            Assert.Contains("mp4", reply.CaptureExtensions);
+            Assert.Equal("Ctrl", reply.ForceKey);
+            Assert.Equal("Alt", reply.PreventKey);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
     }
 
     [Fact(Timeout = 5_000)]

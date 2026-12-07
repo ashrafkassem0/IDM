@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using Idm.App.ViewModels;
 using Idm.App.Views;
@@ -91,6 +92,19 @@ public sealed class MainWindowTests
                 Assert.Equal(ResizeMode.CanResize, window.ResizeMode);
                 Assert.Equal("مدير التحميل", window.Title);
                 Assert.Equal(["المهام", "ملف", "التحميلات", "عرض", "مساعدة"], FindTopMenus(window));
+                foreach (var header in new[] { "المهام", "ملف", "التحميلات", "عرض", "مساعدة" })
+                {
+                    var menu = RequireMenu(window, header);
+                    Assert.True(menu.HasItems);
+                    menu.IsSubmenuOpen = true;
+                    PumpDispatcher();
+                    Assert.True(menu.IsSubmenuOpen);
+                    var popup = menu.Template.FindName("PART_Popup", menu) as Popup;
+                    Assert.NotNull(popup);
+                    Assert.True(popup.IsOpen);
+                    menu.IsSubmenuOpen = false;
+                }
+
                 var add = FindButton(window, "إضافة رابط");
                 Assert.NotNull(add);
                 Assert.True(add.IsEnabled);
@@ -105,11 +119,13 @@ public sealed class MainWindowTests
                 Assert.Same(viewModel.Commands.Delete, delete.Command);
                 foreach (var label in new[] { "إيقاف الكل", "حذف المكتملة", "المجدول", "بدء القائمة", "خيارات" })
                 {
-                    var disabled = FindButton(window, label);
-                    Assert.NotNull(disabled);
-                    Assert.False(disabled.IsEnabled);
-                    disabled.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var enabled = FindButton(window, label);
+                    Assert.NotNull(enabled);
+                    Assert.True(enabled.IsEnabled);
                 }
+
+                var stopped = viewModel.StopAll();
+                Assert.Equal(0, stopped);
 
                 var texts = FindTexts(window);
                 Assert.Contains("—", texts);
@@ -185,6 +201,35 @@ public sealed class MainWindowTests
         {
             Dispatcher.CurrentDispatcher.InvokeShutdown();
         }
+    }
+
+    private static MenuItem RequireMenu(DependencyObject root, string header)
+    {
+        var match = FindMenu(root, header);
+        Assert.NotNull(match);
+        return match;
+    }
+
+    private static MenuItem? FindMenu(DependencyObject root, string header)
+    {
+        if (root is MenuItem self && Equals(self.Header, header))
+        {
+            return self;
+        }
+
+        foreach (var child in LogicalTreeHelper.GetChildren(root))
+        {
+            if (child is DependencyObject node)
+            {
+                var nested = FindMenu(node, header);
+                if (nested is not null)
+                {
+                    return nested;
+                }
+            }
+        }
+
+        return null;
     }
 
     private static Button? FindButton(DependencyObject root, string content)

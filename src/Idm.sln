@@ -31,6 +31,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Idm.Host", "Idm.Host\Idm.Ho
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Idm.Host.Tests", "Idm.Host.Tests\Idm.Host.Tests.csproj", "{D45AD26A-F15A-4E6C-9F21-5963571C1BB5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Idm.ChromePolicy", "Idm.ChromePolicy\Idm.ChromePolicy.csproj", "{32E425B6-F5C4-443F-9784-1580C4B028D7}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -209,6 +211,18 @@ Global
 		{D45AD26A-F15A-4E6C-9F21-5963571C1BB5}.Release|x64.Build.0 = Release|Any CPU
 		{D45AD26A-F15A-4E6C-9F21-5963571C1BB5}.Release|x86.ActiveCfg = Release|Any CPU
 		{D45AD26A-F15A-4E6C-9F21-5963571C1BB5}.Release|x86.Build.0 = Release|Any CPU
+		{32E425B6-F5C4-443F-9784-1580C4B028D7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{32E425B6-F5C4-443F-9784-1580C4B028D7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{32E425B6-F5C4-443F-9784-1580C4B028D7}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{32E425B6-F5C4-443F-9784-1580C4B028D7}.Debug|x64.Build.0 = Debug|Any CPU
+		{32E425B6-F5C4-443F-9784-1580C4B028D7}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{32E425B6-F5C4-443F-9784-1580C4B028D7}.Debug|x86.Build.0 = Debug|Any CPU
+		{32E425B6-F5C4-443F-9784-1580C4B028D7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{32E425B6-F5C4-443F-9784-1580C4B028D7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{32E425B6-F5C4-443F-9784-1580C4B028D7}.Release|x64.ActiveCfg = Release|Any CPU
+		{32E425B6-F5C4-443F-9784-1580C4B028D7}.Release|x64.Build.0 = Release|Any CPU
+		{32E425B6-F5C4-443F-9784-1580C4B028D7}.Release|x86.ActiveCfg = Release|Any CPU
+		{32E425B6-F5C4-443F-9784-1580C4B028D7}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

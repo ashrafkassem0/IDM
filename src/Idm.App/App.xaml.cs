@@ -1,10 +1,10 @@
 ﻿using System.IO;
 using System.Windows;
+using Idm.App.Browser;
+using Idm.App.Composition;
 using Idm.App.Resources;
 using Idm.App.Themes;
-using Idm.Application.Settings;
-using Idm.Domain.Settings;
-using Idm.Infrastructure.Persistence;
+using Idm.App.Views;
 using Idm.Infrastructure.SingleInstance;
 
 namespace Idm.App;
@@ -16,6 +16,7 @@ namespace Idm.App;
 public partial class App : System.Windows.Application
 {
     private InstanceStartup? _startup;
+    private AppSession? _session;
 
     /// <summary>Creates the application and selects Arabic as the UI language.</summary>
     public App()
@@ -80,23 +81,36 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        var settings = LoadSettings();
-        ThemeService.Apply(Current.Resources, settings.Theme);
-        var window = new MainWindow();
+        var session = AppSession.Open(DatabasePath());
+        _session = session;
+        ThemeService.Apply(Current.Resources, session.Settings.Theme);
+        var window = new MainWindow(session.ViewModel);
+        window.UseSession(session);
         MainWindow = window;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         window.Show();
-        window.ApplyCaptureSettings(settings);
+        window.ApplyCaptureSettings(session.Settings);
+        session.StartPipe();
+        _ = InstallBrowserAsync(session, window);
     }
 
-    private static AppSettings LoadSettings()
+    private static async Task InstallBrowserAsync(AppSession session, MainWindow window)
     {
-        using var database = new IdmDb(SettingsDatabasePath());
-        ISettingsStore store = new SqliteSettingsStore(database);
-        return store.Load();
+        var result = await Task.Run(() => session.InstallBrowser(openChrome: false)).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(result.UserMessage) && (result.Status != BrowserInstallStatus.Ready || !result.Fresh))
+        {
+            return;
+        }
+
+        await window.Dispatcher.InvokeAsync(() =>
+            MessageBox.Show(
+                OptionsWindow.Describe(result),
+                UiText.Get("App.Title"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information));
     }
 
-    private static string SettingsDatabasePath()
+    private static string DatabasePath()
     {
         var folder = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return Path.Combine(folder, "IDM", "idm.sqlite");
@@ -105,11 +119,15 @@ public partial class App : System.Windows.Application
     private void DisposeStartup()
     {
         var startup = Interlocked.Exchange(ref _startup, null);
-        if (startup is null)
+        if (startup is not null)
         {
-            return;
+            startup.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }
 
-        startup.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        var session = Interlocked.Exchange(ref _session, null);
+        if (session is not null)
+        {
+            session.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
     }
 }

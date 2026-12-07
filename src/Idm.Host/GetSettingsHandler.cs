@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Idm.Application.Settings;
 using Idm.Domain.Settings;
 using Idm.Infrastructure.Persistence;
@@ -34,6 +35,18 @@ public sealed class GetSettingsHandler : IDisposable
     }
 
     /// <summary>
+    /// Reads <paramref name="store"/> and, when its capture list is empty, the extensions stored on categories.
+    /// This handler closes <paramref name="database"/> when it is disposed.
+    /// </summary>
+    public GetSettingsHandler(ISettingsStore store, IdmDb database)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(database);
+        _store = store;
+        _database = database;
+    }
+
+    /// <summary>
     /// Opens the same settings database the desktop app uses.
     /// The caller disposes this handler to close that file.
     /// </summary>
@@ -59,11 +72,61 @@ public sealed class GetSettingsHandler : IDisposable
     public CaptureSettingsSnapshot Handle()
     {
         var settings = _store.Load();
+        var extensions = settings.CaptureExtensions;
+        if (extensions.Count == 0 && _database is not null)
+        {
+            extensions = ReadCategoryExtensions();
+        }
+
         return new CaptureSettingsSnapshot(
-            settings.CaptureExtensions,
+            extensions,
             settings.SiteExceptions,
             settings.ForceCaptureKey,
             settings.PreventCaptureKey);
+    }
+
+    private IReadOnlyList<string> ReadCategoryExtensions()
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var extensions = new List<string>();
+        using var command = _database!.Connection.CreateCommand();
+        command.CommandText = "SELECT Extensions FROM Categories;";
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            if (reader.IsDBNull(0))
+            {
+                continue;
+            }
+
+            string[]? parsed;
+            try
+            {
+                parsed = JsonSerializer.Deserialize<string[]>(reader.GetString(0));
+            }
+            catch (JsonException)
+            {
+                continue;
+            }
+
+            if (parsed is null)
+            {
+                continue;
+            }
+
+            foreach (var extension in parsed)
+            {
+                var core = extension.Trim().TrimStart('.');
+                if (core.Length == 0 || !seen.Add(core))
+                {
+                    continue;
+                }
+
+                extensions.Add(core);
+            }
+        }
+
+        return extensions;
     }
 
     /// <summary>Closes the database this handler opened, if it opened one.</summary>

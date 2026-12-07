@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Idm.Application.Intake;
@@ -11,6 +13,7 @@ namespace Idm.Host;
 /// Translates a Chrome native-messaging session into <see cref="AddDownload"/> pipe commands.
 /// <see cref="GetSettingsHandler.CommandName"/> is answered from settings and is not sent on the pipe.
 /// This process does not download the file and does not open an HTTP client for the address.
+/// When the desktop app is not listening, the host starts Idm.App.exe beside itself and tries the pipe again.
 /// A browser message is accepted through <see cref="BrowserIntentMapper"/> before the address is checked.
 /// An address rejected by <see cref="IntentValidator"/> is answered with an error and is not sent.
 /// </summary>
@@ -147,14 +150,50 @@ public sealed class NativeHost
         return _openedSettings;
     }
 
-    private Task<PipeReply> SendAsync(HostCommand command, CancellationToken cancellationToken)
+    private async Task<PipeReply> SendAsync(HostCommand command, CancellationToken cancellationToken)
     {
         if (_send is not null)
         {
-            return _send(command, cancellationToken);
+            return await _send(command, cancellationToken).ConfigureAwait(false);
         }
 
-        return new PipeClient(_pipeName, _timeout).SendAsync(command, cancellationToken);
+        var reply = await new PipeClient(_pipeName, _timeout).SendAsync(command, cancellationToken).ConfigureAwait(false);
+        if (reply.Responded || !TryStartDesktopApp())
+        {
+            return reply;
+        }
+
+        return await new PipeClient(_pipeName, TimeSpan.FromSeconds(20))
+            .SendAsync(command, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Starts the desktop app beside this host when the pipe has nobody listening.
+    /// A second start attaches to the instance that is already opening.
+    /// </summary>
+    private static bool TryStartDesktopApp()
+    {
+        var app = Path.Combine(AppContext.BaseDirectory, "Idm.App.exe");
+        if (!File.Exists(app))
+        {
+            return false;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = app,
+                UseShellExecute = true,
+                WorkingDirectory = AppContext.BaseDirectory,
+            });
+            return true;
+        }
+        catch (Exception ex) when (ex is Win32Exception or FileNotFoundException)
+        {
+            return false;
+        }
     }
 
     private static void WriteReply(Stream output, HostReply reply)

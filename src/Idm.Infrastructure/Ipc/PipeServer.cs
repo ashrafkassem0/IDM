@@ -37,6 +37,7 @@ public sealed class PipeServer : IAsyncDisposable
     private static readonly byte[] OversizedLine = CreateErrorLine("Message exceeds the 1 MiB limit.");
 
     private readonly string _pipeName;
+    private readonly Func<HostCommand, string?>? _onCommand;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly TaskCompletionSource _listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -45,7 +46,7 @@ public sealed class PipeServer : IAsyncDisposable
     private int _started;
     private int _disposed;
 
-    public PipeServer(string? pipeName = null)
+    public PipeServer(string? pipeName = null, Func<HostCommand, string?>? onCommand = null)
     {
         if (pipeName is not null && string.IsNullOrWhiteSpace(pipeName))
         {
@@ -53,6 +54,7 @@ public sealed class PipeServer : IAsyncDisposable
         }
 
         _pipeName = pipeName ?? DefaultPipeName;
+        _onCommand = onCommand;
     }
 
     public string PipeName => _pipeName;
@@ -187,12 +189,28 @@ public sealed class PipeServer : IAsyncDisposable
         }
     }
 
-    private static byte[] ReplyForLine(string? line)
+    private byte[] ReplyForLine(string? line)
     {
         var parsed = HostCommandParser.Parse(line);
         if (!parsed.Succeeded || parsed.Command is null)
         {
             return CreateErrorLine(parsed.Error ?? "The command could not be parsed.");
+        }
+
+        if (_onCommand is not null)
+        {
+            try
+            {
+                var error = _onCommand(parsed.Command);
+                if (!string.IsNullOrWhiteSpace(error))
+                {
+                    return CreateErrorLine(error);
+                }
+            }
+            catch (Exception exception)
+            {
+                return CreateErrorLine(exception.GetType().Name);
+            }
         }
 
         return SuccessLine;

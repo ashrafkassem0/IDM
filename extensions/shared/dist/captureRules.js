@@ -2,9 +2,70 @@
 // This file does not call browser APIs and does not store those lists.
 import { isWatchedUrl } from "./intake.js";
 export const GetSettingsCommand = "GetSettings";
+export const LeaveToBrowserCommand = "LeaveToBrowser";
 export const PageRequestHeaderCommand = "PageRequestHeader";
 export const DefaultForceKey = "Ctrl";
 export const DefaultPreventKey = "Alt";
+/**
+ * Used when the host has not stored a capture list yet.
+ * Matches the categories seeded for a new library.
+ */
+export const DefaultCaptureExtensions = [
+    "zip", "rar", "7z", "arj",
+    "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "csv",
+    "mp3", "wav", "flac", "aac", "ogg", "m4a", "wma",
+    "exe", "msi", "msix", "apk",
+    "mp4", "mkv", "avi", "mov", "wmv", "webm", "flv", "mpg", "mpeg",
+];
+export function withDefaultExtensions(settings) {
+    if (settings.captureExtensions.length > 0) {
+        return settings;
+    }
+    return {
+        ...settings,
+        captureExtensions: DefaultCaptureExtensions,
+    };
+}
+/**
+ * True when Chrome's own download should be handed to the app.
+ * A blob or data address cannot be fetched again, so it stays in the browser.
+ */
+export function isCapturedDownload(url, filename, extensions) {
+    if (extensions.length === 0) {
+        return false;
+    }
+    const address = url.trim().toLowerCase();
+    if (address.startsWith("blob:") || address.startsWith("data:")) {
+        return false;
+    }
+    if (isWatchedUrl(url, extensions)) {
+        return true;
+    }
+    const fromName = extensionOfName(filename);
+    if (fromName === null) {
+        return false;
+    }
+    for (const listed of extensions) {
+        const core = listed.trim().replace(/^\.+/, "").toLowerCase();
+        if (core.length > 0 && core === fromName) {
+            return true;
+        }
+    }
+    return false;
+}
+function extensionOfName(filename) {
+    const trimmed = filename.trim();
+    if (trimmed.length === 0) {
+        return null;
+    }
+    const slash = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+    const base = slash >= 0 ? trimmed.slice(slash + 1) : trimmed;
+    const dot = base.lastIndexOf(".");
+    if (dot <= 0 || dot === base.length - 1) {
+        return null;
+    }
+    return base.slice(dot + 1).toLowerCase();
+}
 /**
  * Reads the host's GetSettings payload.
  * A failed or incomplete payload returns null so the caller does not invent an extension list.

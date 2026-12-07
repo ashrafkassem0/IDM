@@ -11,7 +11,7 @@ import {
 
 export { createBrowserIntent, createVideoPanelIntent, IntentField, isUserClickSource, VideoPanelSource };
 
-export const NativeHostName = "com.idm.host";
+export const NativeHostName = "com.idm.manager.host";
 
 export const WatchedExtensionsKey = "watchedExtensions";
 

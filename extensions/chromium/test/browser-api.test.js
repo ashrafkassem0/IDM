@@ -11,9 +11,9 @@ test("getBrowser prefers the promise API and falls back to chrome callbacks", as
         globalThis.chrome = callbackNamespace("chrome");
 
         const preferred = getBrowser();
-        const fromBrowser = await preferred.runtime.sendNativeMessage("com.idm.host", { command: "GetSettings" });
+        const fromBrowser = await preferred.runtime.sendNativeMessage("com.idm.manager.host", { command: "GetSettings" });
         assert.equal(fromBrowser.from, "browser");
-        assert.equal(fromBrowser.hostName, "com.idm.host");
+        assert.equal(fromBrowser.hostName, "com.idm.manager.host");
         await preferred.contextMenus.removeAll();
         await preferred.contextMenus.create({
             id: "idm-context-link",
@@ -33,7 +33,7 @@ test("getBrowser prefers the promise API and falls back to chrome callbacks", as
         };
 
         const chromeApi = getBrowser();
-        const fromChrome = await chromeApi.runtime.sendNativeMessage("com.idm.host", {
+        const fromChrome = await chromeApi.runtime.sendNativeMessage("com.idm.manager.host", {
             url: "https://example.com/a.zip",
         });
         assert.equal(fromChrome.from, "chrome");
